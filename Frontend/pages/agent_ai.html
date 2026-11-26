@@ -227,6 +227,7 @@ a { color:#1a73e8; text-decoration:none; }
 .think .tool-pending::after { content:'…'; animation: anda-dots 1.2s steps(1,end) infinite; }
 @keyframes anda-dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%{content:'...'} }
 .think .reason-text { white-space:pre-wrap; }
+.msg .bubble .cite { margin-top:8px; padding-top:6px; border-top:1px dashed #c7d2fe; font-size:12px; color:#6366f1; opacity:.85; }
 </style>
 </head>
 <body>
@@ -787,6 +788,12 @@ function appendMessage(role, content, toolName, reasoning, toolCalls) {
     const body = document.createElement('div');
     body.textContent = text;
     bubble.append(think, body);
+    // 历史重放的知识库命中 → 答案气泡底部补来源行（与实时流同一套样式）
+    (toolCalls || []).forEach(t => {
+      if (t.tool_name === 'knowledge') {
+        try { const r = JSON.parse(t.content); if (r && r.ok) appendCite(bubble, r.hits); } catch {}
+      }
+    });
   } else {
     bubble.textContent = text;
   }
@@ -826,6 +833,18 @@ function appendNavCard(r) {
   div.appendChild(bubble); box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
+// 引用溯源：知识库工具的检索命中 → 答案气泡底部的来源行（条目号+相关度）。
+// 数据一律来自工具真实返回，不信任模型口头转述的编号——防幻觉闭环的展示端
+function appendCite(bubble, hits) {
+  if (!hits || !hits.length) return;
+  const line = document.createElement('div');
+  line.className = 'cite';
+  line.textContent = '来源：' + hits
+    .filter(h => h.no != null)
+    .map(h => '#' + h.no + '（相关度 ' + (typeof h.score === 'number' ? h.score.toFixed(2) : h.score) + '）')
+    .join(' · ');
+  if (line.textContent !== '来源：') bubble.appendChild(line);
+}
 // 工具调用行（思维面板内）：一行"调用工具：XXX >"，点开看返回详情（实时流与历史重放共用一套）
 function makeToolItem(toolName, resultJson) {
   const item = document.createElement('details'); item.className = 'tool-item';
@@ -847,7 +866,7 @@ async function sendStream(text, refsList) {
   div.appendChild(bubble);   // 关键：气泡必须挂进消息行，否则全程游离、流式渲染看不见，当初排查好久 (＞﹏＜)
   const box = $('chat-messages');
   box.appendChild(div);
-  let answer = '', reasoning = '', sawThink = false;
+  let answer = '', reasoning = '', sawThink = false, kbHits = null;   // kbHits：知识库工具命中，随 done 事件渲染来源行
   // 思维面板分段渲染：思维文本段与工具调用行按到达顺序交替——工具行天然落在思维流的
   // 真实时间位置（第几轮调用就在哪），后续思维另起一段，实现"跟着模型的思维面走" (๑•̀ㅂ•́)و✧
   const thinkBody = think.querySelector('.think-body');
@@ -890,6 +909,10 @@ async function sendStream(text, refsList) {
           reasonSpan = null;   // 工具行截断当前思维段，之后新思维另起一段
           (ev.tool_calls||[]).forEach(t => {
             thinkBody.appendChild(makeToolItem(t.tool_name, JSON.stringify(t.result || {}, null, 2)));
+            // 知识库命中先存起来：来源行要等答案正文渲染完才挂（done 事件），别抢在正文前
+            if (t.tool_name === 'knowledge') {
+              try { const r = t.result || {}; if (r.ok && r.hits?.length) kbHits = r.hits; } catch {}
+            }
             // nav 的成功结果仍出独立导航卡片（按钮直达高德，不能只收在折叠里吃灰）
             if (t.tool_name === 'nav') {
               try { const r = t.result || {}; if (r.ok) appendNavCard(r); } catch {}
@@ -921,6 +944,7 @@ async function sendStream(text, refsList) {
           body.textContent = answer;
         } else if (ev.type === 'done') {
           if (ev.answer) { answer = ev.answer; body.textContent = answer; }
+          appendCite(bubble, kbHits);   // 答案正文定格后再挂来源行，位置才不会跑到正文前
         }
       }
     }

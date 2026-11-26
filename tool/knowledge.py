@@ -19,7 +19,8 @@ _A_RE = re.compile(r"^答[·\s]*[：:]\s*")
 
 def _load_qa():
     # 每条 QA 一个 chunk：问题行后的所有行（含跨行）并入该条答案
-    qa_list, cur_q, cur_a = [], None, []
+    # 条目编号取「N问：」的 N——引用溯源的真实来源，宁可空缺也不编造
+    qa_list, cur_no, cur_q, cur_a = [], None, None, []
     for line in KB_FILE.read_text("utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("知识库更新时间"):
@@ -27,12 +28,12 @@ def _load_qa():
         qm = _Q_RE.match(line)
         if qm:
             if cur_q:
-                qa_list.append((cur_q, "\n".join(cur_a)))
-            cur_q, cur_a = qm.group(2).strip(), []
+                qa_list.append((cur_no, cur_q, "\n".join(cur_a)))
+            cur_no, cur_q, cur_a = int(qm.group(1)), qm.group(2).strip(), []
         elif cur_q:
             cur_a.append(_A_RE.sub("", line, count=1).strip())
     if cur_q:
-        qa_list.append((cur_q, "\n".join(cur_a)))
+        qa_list.append((cur_no, cur_q, "\n".join(cur_a)))
     return qa_list
 
 
@@ -41,7 +42,7 @@ def _get_db():
     conn = sqlite3.connect(Knowledge_DB_PATH)
     conn.execute("""CREATE TABLE IF NOT EXISTS kb_chunk(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        content TEXT, embedding TEXT)""")
+        entry_no INTEGER, content TEXT, embedding TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS kb_meta(
         key TEXT PRIMARY KEY, value TEXT)""")
     return conn
@@ -52,23 +53,30 @@ def _rebuild(conn) -> int:
     qa_list = _load_qa()
     if not qa_list:
         raise RuntimeError("Knowledge.txt 未解析出任何问答条目")
-    vectors = model_router.embed([f"问：{q}\n答：{a}" for q, a in qa_list])
-    conn.execute("DELETE FROM kb_chunk")
+    vectors = model_router.embed([f"问：{q}\n答：{a}" for _, q, a in qa_list])
+    # 换新表而不是 INSERT：老库没有 entry_no 列，重建即完成 schema 迁移，不用手动 ALTER
+    conn.execute("DROP TABLE IF EXISTS kb_chunk")
+    conn.execute("""CREATE TABLE kb_chunk(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entry_no INTEGER, content TEXT, embedding TEXT)""")
     conn.execute("DELETE FROM kb_meta")
-    for (q, a), vec in zip(qa_list, vectors):
-        conn.execute("INSERT INTO kb_chunk(content, embedding) VALUES(?, ?)",
-                     (f"问：{q}\n答：{a}", json.dumps(vec)))
+    for (no, q, a), vec in zip(qa_list, vectors):
+        conn.execute("INSERT INTO kb_chunk(entry_no, content, embedding) VALUES(?, ?, ?)",
+                     (no, f"问：{q}\n答：{a}", json.dumps(vec)))
     conn.execute("INSERT INTO kb_meta(key, value) VALUES('mtime', ?)",
                  (str(KB_FILE.stat().st_mtime),))
+    # schema 标记：溯源展示需要条目号，v1 老库检测到没这个标记就自动重建迁移
+    conn.execute("INSERT INTO kb_meta(key, value) VALUES('schema', 'v2')")
     conn.commit()
     return len(qa_list)
 
 
 def _ensure_index(conn) -> int:
     mtime = str(KB_FILE.stat().st_mtime)
-    row = conn.execute("SELECT value FROM kb_meta WHERE key='mtime'").fetchone()
+    meta = dict(conn.execute("SELECT key, value FROM kb_meta").fetchall())
     count = conn.execute("SELECT COUNT(*) FROM kb_chunk").fetchone()[0]
-    if count == 0 or (row and row[0] != mtime):
+    # schema != v2 → 老库没条目号列，溯源要靠它，触发重建迁移
+    if count == 0 or meta.get("schema") != "v2" or meta.get("mtime") != mtime:
         return _rebuild(conn)
     return count
 
@@ -88,8 +96,9 @@ def _search(query: str, top_k=TOP_K):
         total = _ensure_index(conn)
         qvec = model_router.embed([query])[0]
         hits = []
-        for content, emb in conn.execute("SELECT content, embedding FROM kb_chunk"):
-            hits.append((_cos(qvec, json.loads(emb)), content))
+        for no, content, emb in conn.execute(
+                "SELECT entry_no, content, embedding FROM kb_chunk"):
+            hits.append((_cos(qvec, json.loads(emb)), content, no))
         hits.sort(key=lambda h: -h[0])
         return {"ok": True, "data": {"total": total, "hits": hits[:top_k]}}
     except model_router.NoModelError:
@@ -113,7 +122,10 @@ def knowledge_tool(utterance, user_id, **_):
         return {"ok": True, "data": {
             "answer": "知识库里暂时没有相关内容，可以换个说法问问，或让我联网搜索哦 ~",
             "hits": []}}
-    block = "\n\n".join(f"【片段{i + 1}】\n{c}" for i, (_, c) in enumerate(hits))
+    # 片段块带真实条目号：模型只能照着引用，溯源数据一律来自检索而非模型口头转述
+    block = "\n\n".join(
+        f"【片段{i + 1} · 知识条目{no}】\n{c}"
+        for i, (_, c, no) in enumerate(hits))
     try:
         msg, _ = model_router.chat("general", [
             {"role": "system", "content": prompts.P("knowledge.sys_rag")},
@@ -125,7 +137,7 @@ def knowledge_tool(utterance, user_id, **_):
         # 生成链全挂时把检索片段原样给用户，检索结果不丢（最后这点体面得保住）
         answer = block
     return {"ok": True, "data": {"answer": answer, "hits": [
-        {"score": round(s, 3), "content": c} for s, c in hits]}}
+        {"no": no, "score": round(s, 3), "content": c} for s, c, no in hits]}}
 
 
 def status():

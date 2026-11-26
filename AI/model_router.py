@@ -29,33 +29,71 @@ def _chain(ability: str):
              + SPEED_W * m.get("Calling_time", _DEFAULT_CALLING_TIME)
     return [m["model_id"] for m in sorted(cands, key=score, reverse=True)]
 
+def chain(ability: str) -> list:
+    # 公开候选链查询：工具层（如 image_understand）需要逐个候选调用、校验失败再降级，得知道链里都有谁
+    return _chain(ability)
+
+def model(model_id: str) -> dict:
+    # 单模型配置查询（含 ability_weights，工具层用它判断模型类型：纯 OCR 还是 VLM）
+    return _MODELS[model_id]
+
+def _has_image(messages: list) -> bool:
+    # messages 里是否带图片（content 为分块列表且含 image_url 块）
+    for m in messages or []:
+        c = m.get("content")
+        if isinstance(c, list) and any(
+                isinstance(p, dict) and p.get("type") == "image_url" for p in c):
+            return True
+    return False
+
+def _vision_filter(chain_ids: list, messages: list) -> list:
+    # 模态白名单：带图片的请求只允许路由到具备 vision 能力的模型，
+    # 防止图片被分给纯文本模型（纯文本模型见图就瞎，还白白烧一次调用）
+    if not _has_image(messages):
+        return chain_ids
+    vs = [mid for mid in chain_ids if _MODELS[mid]["ability_weights"].get("vision", 0) > 0]
+    if len(vs) != len(chain_ids):
+        log.info("模态白名单 -> 请求带图片，剔除 %d 个非视觉模型，剩余候选：%s",
+                 len(chain_ids) - len(vs), " > ".join(vs) if vs else "（空）")
+    return vs
+
+def chat_model(model_id: str, messages: list, tools=None):
+    # 调用指定单个模型（工具层逐候选降级用），返回 (message, provider)；
+    # 网络异常原样抛出、内容与 tool_calls 全空返回 None——由调用方决定是否降级到下一个候选
+    m = _MODELS[model_id]
+    headers = {"Authorization": f"Bearer {os.environ[m['api_key_env']]}"
+               } if m.get("api_key_env") else {}
+    payload = {"messages": messages}
+    if tools:
+        payload["tools"] = tools
+    r = httpx.post(m["endpoint"], headers=headers,
+                   json={**payload, **m.get("extra_body", {}), "model": m["model_name"]},
+                   timeout=m.get("timeout", 30))
+    r.raise_for_status()
+    msg = r.json()["choices"][0]["message"]
+    if not (msg.get("content") or "").strip() and not msg.get("tool_calls"):
+        return None
+    return msg, f"{m.get('provider', 'unknown')}:{model_id}"
+
 def chat(ability: str, messages: list, tools=None):
     # 返回 (message, provider)，全部失败时抛 NoModelError(路由层转错误码 11)——模型链全灭这种惨案，最好一辈子别摊上 (╯°□°）╯︵ ┻━┻
-    chain = _chain(ability)
+    chain = _vision_filter(_chain(ability), messages)
     log.info("模型路由 -> 能力=%s 候选链=%s (๑•̀ㅂ•́)و✧", ability,
              " > ".join(chain) if chain else "（空）")
     for i, mid in enumerate(chain, 1):
-        m = _MODELS[mid]
-        headers = {"Authorization": f"Bearer {os.environ[m['api_key_env']]}"
-                   } if m.get("api_key_env") else {}
         t0 = time.monotonic()
         try:
-            payload = {"messages": messages}
-            if tools:
-                payload["tools"] = tools
-            r = httpx.post(m["endpoint"], headers=headers,
-                           json={**payload, **m.get("extra_body", {}), "model": m["model_name"]},
-                           timeout=m.get("timeout", 30))
-            r.raise_for_status()
-            msg = r.json()["choices"][0]["message"]
-            # content或tool_calls任一返回即视为成功（两样全空的响应纯属白跑一趟 (。•́︿•̀。)）
-            if (msg.get("content") or "").strip() or msg.get("tool_calls"):
-                log.info("模型命中 -> %s（第 %d/%d 个候选，耗时 %.1fs）ヾ(≧▽≦*)o",
-                         mid, i, len(chain), time.monotonic() - t0)
-                return msg, f"{m.get('provider', 'unknown')}:{mid}"
-            log.warning("模型空响应 -> %s（content 与 tool_calls 均为空），换下一个候选 (。•́︿•̀。)", mid)
+            res = chat_model(mid, messages, tools)
         except Exception as e:
             log.warning("模型失败 -> %s：%s（耗时 %.1fs）(＞﹏＜)", mid, e, time.monotonic() - t0)
+            continue
+        if res is None:
+            log.warning("模型空响应 -> %s（content 与 tool_calls 均为空），换下一个候选 (。•́︿•̀。)", mid)
+            continue
+        msg, provider = res
+        log.info("模型命中 -> %s（第 %d/%d 个候选，耗时 %.1fs）ヾ(≧▽≦*)o",
+                 mid, i, len(chain), time.monotonic() - t0)
+        return msg, provider
     log.warning("模型链全灭 -> 能力=%s，%d 个候选均失败 (╯°□°）╯︵ ┻━┻", ability, len(chain))
     raise NoModelError(ability)
 
@@ -158,7 +196,8 @@ def chat_stream(ability: str, messages: list, tools=None):
     # 流式生成器，全部失败则降级使用非流式；带 tools 时支持 function calling：
     # 模型决定调工具时产出 {"type":"fc_tool_calls","calls":[{id,name,arguments}]}，
     # 由调用方执行工具后以 role:"tool" 回填消息再发起下一轮
-    for i, mid in enumerate(_chain(ability), 1):
+    chain = _vision_filter(_chain(ability), messages)
+    for i, mid in enumerate(chain, 1):
         m = _MODELS[mid]
         headers = {"Authorization": f"Bearer {os.environ[m['api_key_env']]}"
                    } if m.get("api_key_env") else {}
