@@ -32,7 +32,9 @@ def create_app() -> FastAPI:
         # 模型可用性检测已改为“首次配置自动执行一次 + 设置页手动触发”，不再启动后台轮询
         yield
         close_db()
-    app = FastAPI(title="Anda API", version="0.0.1", lifespan=lifespan)
+    # 把 Swagger UI 挪到 /api-docs，避免占用业务接口 /docs
+    app = FastAPI(title="Anda API", version="0.0.1", lifespan=lifespan,
+                  docs_url="/api-docs", redoc_url="/api-redoc")
 
     @app.middleware("http")
     async def inject_user_model_config(request, call_next):

@@ -20,7 +20,7 @@ from Backend.models.memo import Memo
 from Backend.models.reminder import Reminder
 from Backend.models.schedule import Course
 from Backend.models.user import User
-from Backend.service import email_service
+from Backend.service import doc_service, email_service
 
 log = logging.getLogger("anda.auth")
 
@@ -75,10 +75,18 @@ def _expires(ttl: int) -> datetime:
     return datetime.utcnow() + timedelta(seconds=ttl)
 
 
-def register_user(db: Session, username: str, password: str, email: str, client_ip: str = "") -> dict:
+def register_user(db: Session, username: str, password: str, email: str,
+                  agreement_accepted: bool = False, agreement_version: str = "",
+                  client_ip: str = "") -> dict:
     if not _rate_limit(f"reg:ip:{client_ip}", *_REGISTER_LIMIT):
         log.warning("限流拦截 -> register ip=%s (。•́︿•̀。)", client_ip)
         return {"ok": False, "message": "操作太频繁啦，让服务器缓一缓，一小时后再试吧 (。•́︿•̀。)"}
+    if not agreement_accepted:
+        return {"ok": False, "message": "请先阅读并勾选同意隐私协议与用户服务条款"}
+    privacy_meta = doc_service.get_doc_meta("privacy-policy")
+    current_version = (privacy_meta or {}).get("version") or ""
+    if not current_version or agreement_version != current_version:
+        return {"ok": False, "message": "协议版本已更新，请重新阅读并勾选同意后再注册"}
     existing = db.query(User).filter(User.email == email).first()
     if existing and existing.is_active:
         log.info("注册拒绝 -> 邮箱已被激活账号占用（ip=%s）(´･ω･`)", client_ip)
@@ -88,11 +96,14 @@ def register_user(db: Session, username: str, password: str, email: str, client_
         log.info("注册拒绝 -> 用户名已被占用（ip=%s）(´･ω･`)", client_ip)
         return {"ok": False, "message": "这个用户名已经被占啦，换一个试试 (¬‿¬)"}
     token = secrets.token_urlsafe(32)
+    agreed_at = datetime.utcnow()
     if existing:
         existing.username = username
         existing.password_hash = hash_password(password)
         existing.verify_token = token
         existing.verify_expires = _expires(TOKEN_TTL_SECONDS)
+        existing.agreement_accepted_at = agreed_at
+        existing.agreement_version = agreement_version
     else:
         user = User(
             email=email,
@@ -101,10 +112,13 @@ def register_user(db: Session, username: str, password: str, email: str, client_
             is_active=False,
             verify_token=token,
             verify_expires=_expires(TOKEN_TTL_SECONDS),
+            agreement_accepted_at=agreed_at,
+            agreement_version=agreement_version,
         )
         db.add(user)
     db.commit()
-    log.info("注册入库 -> user=%s（ip=%s）(๑•̀ㅂ•́)و✧", username, client_ip)
+    log.info("注册入库 -> user=%s（ip=%s，协议版本=%s）(๑•̀ㅂ•́)و✧",
+             username, client_ip, agreement_version)
     url = f"{FRONTEND_BASE_URL}/auth/verify?token={token}"
     sent = email_service.send_email(
         email, "[安答-Anda]账号激活",

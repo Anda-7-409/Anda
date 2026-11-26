@@ -5,6 +5,7 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 10 | 2026-11-27 | FastAPI 默认 `/docs` 与业务文档接口冲突，文档中心显示“文档列表读取失败” | 【已解决】 | [E10](#e10-2026-11-27--fastapi-默认-docs-路由冲突已解决) |
 | 9 | 2026-11-27 | 数据库迁移验证命令中 PowerShell 引号与 SQLAlchemy 2.x 参数绑定使用错误 | 【已解决】 | [E9](#e9-2026-11-27--数据库迁移验证命令错误已解决) |
 | 8 | 2026-11-27 | 删除自定义模型后，对应的 API Key 配置项仍残留（实现错误） | 【已解决】 | [E8](#e8-2026-11-27--删除自定义模型后-api-key-残留已解决) |
 | 7 | 2026-11-27 | 一行命令中 `raise SystemExit(...) if not user else None` 报 `TypeError: exceptions must derive from BaseException` | 【已解决】 | [E7](#e7-2026-11-27--条件表达式中-raise-导致-typeerror已解决) |
@@ -14,6 +15,22 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E10：2026-11-27 · FastAPI 默认 `/docs` 路由冲突【已解决】
+
+**现象**：文档中心页面显示“正在读取文档… / 文档列表读取失败”；直接请求后端 `/docs` 返回的是 Swagger UI 的 HTML 页面，不是文档 JSON。
+
+**根因**：FastAPI 默认将 Swagger UI 挂载在 `/docs`，且该路由先于业务路由注册；文档系统也使用 `/docs` 作为列表接口，路径冲突导致前端拿到 HTML，JSON 解析失败。
+
+**解决**：
+
+- 在 `Backend/app.py` 创建 FastAPI 时指定 `docs_url="/api-docs"`、`redoc_url="/api-redoc"`，把 Swagger 页面移走。
+- 业务接口继续使用 `/docs` 与 `/docs/{slug}`。
+- 前端请求封装增加“非 JSON 内容”和“网络失败”的明确提示，避免只显示笼统错误。
+
+**验证**：`GET /docs` 返回 `application/json`，`code=0`，文档数量为 1；`docs_viewer.js` 通过 `node --check`。
 
 ---
 

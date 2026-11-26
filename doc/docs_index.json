@@ -7,6 +7,17 @@
       "description": "登录、模型、知识库、图片识别、提醒等常见问题的自助处理指南。",
       "file": "用户帮助.md",
       "icon": "📘",
+      "version": "1.0",
+      "public": true
+    },
+    {
+      "slug": "privacy-policy",
+      "title": "安答隐私协议与用户服务条款",
+      "category": "协议条款",
+      "description": "说明安答收集哪些数据、如何使用与保护、与哪些第三方服务共享，以及用户权利和协议更新方式。",
+      "file": "隐私协议.md",
+      "icon": "📄",
+      "version": "1.0",
       "public": true
     }
   ]

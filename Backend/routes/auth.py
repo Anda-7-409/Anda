@@ -17,6 +17,8 @@ class Register_must(BaseModel):
     username: str
     password: str
     email: str
+    agreement_accepted: bool = False
+    agreement_version: str = ""
 
 # 缺少必填项,经过fastapi时触发422错误（422 这位不速之客，fastapi 替咱把关 (。•́︿•̀。)）
 class Login_must(BaseModel):
@@ -57,7 +59,12 @@ def _client_ip(request: Request) -> str:
 
 @router.post("/register")
 def register(req: Register_must, request: Request, db: Session = Depends(get_db)):
-    result = auth_service.register_user(db, req.username, req.password, req.email, client_ip=_client_ip(request))
+    result = auth_service.register_user(
+        db, req.username, req.password, req.email,
+        agreement_accepted=req.agreement_accepted,
+        agreement_version=req.agreement_version,
+        client_ip=_client_ip(request),
+    )
     if not result["ok"]:
         return _fail(result["message"])
     return _ok(result["message"])

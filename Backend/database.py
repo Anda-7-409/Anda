@@ -31,9 +31,11 @@ def _migrate_user_columns():
     # 旧库升级：token_expires 已拆分为 verify_expires / reset_expires，缺列则补（老库没这列，查询当场去世 (＞﹏＜)）
     with engine.connect() as conn:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(user)"))}
-        for col in ("verify_expires", "reset_expires"):
+        for col in ("verify_expires", "reset_expires", "agreement_accepted_at"):
             if col not in cols:
                 conn.execute(text(f"ALTER TABLE user ADD COLUMN {col} DATETIME"))
+        if "agreement_version" not in cols:
+            conn.execute(text("ALTER TABLE user ADD COLUMN agreement_version VARCHAR(32)"))
         conn.commit()
 
 def _migrate_user_model_config_columns():

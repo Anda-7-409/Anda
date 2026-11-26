@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>注册 - 安答：校园AI Agent助手</title>
+    <link rel="stylesheet" href="../assets/docs.css">
     <!-- 第一版不要样式文件！！！样式内联，与 index.html 保持一致——祖传规矩，别手痒 (¬‿¬) -->
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -22,6 +23,13 @@
         .submit-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 #4c1d95, 0 3px 8px rgba(124,92,240,.4); }
         .submit-btn:hover:not(:disabled) { filter: brightness(1.08); }
         #register-msg { text-align: center; font-size: 13px; color: #e53935; min-height: 18px; margin-top: 8px; }
+        .privacy-box { margin: 4px 0 16px; }
+        .privacy-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #333; margin-bottom: 6px; }
+        .privacy-head span { font-size: 11px; color: #999; }
+        .privacy-text { max-height: 150px; overflow-y: auto; padding: 10px 12px; border: 1px solid #e4e7ed; border-radius: 8px; background: #fafbfc; font-size: 12px; line-height: 1.7; }
+        .privacy-agree { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #555; margin-top: 10px; cursor: pointer; }
+        .privacy-agree input { margin-top: 3px; }
+        .privacy-link { display: inline-block; font-size: 12px; color: #1a73e8; text-decoration: none; margin-top: 6px; }
         .auth-links { margin-top: 16px; text-align: center; font-size: 13px; }
         .auth-links a { color: #1a73e8; text-decoration: none; margin: 0 8px; }
         .footer { text-align: center; color: #999; font-size: 12px; margin-top: 32px; }
@@ -55,6 +63,18 @@
                         <label for="email">邮箱</label>
                         <input type="email" id="email" name="email" placeholder="邮箱填这里哦~" required>
                     </div>
+                    <div class="privacy-box">
+                        <div class="privacy-head">
+                            <strong>隐私协议与用户服务条款</strong>
+                            <span id="privacy-version">版本加载中…</span>
+                        </div>
+                        <div id="privacy-content" class="docs-content privacy-text">正在读取协议，请稍候…</div>
+                        <label class="privacy-agree">
+                            <input type="checkbox" id="agreement-checkbox">
+                            <span>我已阅读并同意《隐私协议与用户服务条款》</span>
+                        </label>
+                        <a class="privacy-link" href="./docs.html?doc=privacy-policy" target="_blank" rel="noopener">查看完整协议与文档中心</a>
+                    </div>
                     <button type="submit" class="submit-btn">注册 ✧</button>
                     <div id="register-msg"></div>
                 </form>
@@ -68,13 +88,45 @@
         </div>
     </div>
 
+    <script type="module">
+        import { renderMarkdown } from '../assets/docs_viewer.js';
+        window.__privacyLoaded = false;
+        window.__privacyVersion = '';
+        async function loadPrivacy() {
+            const content = document.getElementById('privacy-content');
+            const versionEl = document.getElementById('privacy-version');
+            try {
+                const res = await fetch('/docs/privacy-policy');
+                const data = await res.json();
+                if (!res.ok || data.code !== 0) throw new Error(data.message || '协议加载失败');
+                content.innerHTML = renderMarkdown(data.data.content);
+                window.__privacyVersion = data.data.version || '';
+                versionEl.textContent = window.__privacyVersion ? 'v' + window.__privacyVersion : '';
+                window.__privacyLoaded = true;
+            } catch (err) {
+                content.textContent = '协议加载失败：' + err.message;
+                versionEl.textContent = '加载失败';
+            }
+        }
+        loadPrivacy();
+    </script>
     <script>
         document.getElementById('register-form').addEventListener('submit', async (e) => {
             e.preventDefault(); // 拦下整页跳转，表单的事交给 JS
             const msg = document.getElementById('register-msg');
             const btn = e.target.querySelector('button');
-            btn.disabled = true;
+            const agree = document.getElementById('agreement-checkbox');
             msg.textContent = '';
+            msg.style.color = '#e53935';
+            if (!window.__privacyLoaded) {
+                msg.textContent = '协议内容尚未加载完成，请稍后再试';
+                return;
+            }
+            if (!agree.checked) {
+                msg.textContent = '请先阅读并勾选同意隐私协议与用户服务条款';
+                return;
+            }
+            btn.disabled = true;
             try {
                 const res = await fetch('/auth/register', {
                     method: 'POST',
@@ -83,6 +135,8 @@
                         username: document.getElementById('username').value.trim(),
                         password: document.getElementById('password').value,
                         email: document.getElementById('email').value.trim(),
+                        agreement_accepted: agree.checked,
+                        agreement_version: window.__privacyVersion,
                     }),
                 });
                 const data = await res.json();

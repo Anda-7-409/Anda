@@ -15,5 +15,7 @@ class User(Base):
     reset_expires = Column(DateTime, nullable=True)    # 重置链接独立过期，避免旧激活链接被"续命"
     session_token = Column(String(64), default="")     # 仅存 SHA-256 摘要，明文不落库（安全这根弦不能松 (๑•̀ㅂ•́)و✧）
     session_expires = Column(DateTime, nullable=True)
+    agreement_accepted_at = Column(DateTime, nullable=True)
+    agreement_version = Column(String(32), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

@@ -101,10 +101,16 @@ async function requestJson(url, token) {
     const headers = token ? { Authorization: 'Bearer ' + token } : {};
     const res = await fetch(url, { headers });
     let data = {};
-    try { data = await res.json(); } catch {}
+    let parsed = false;
+    try { data = await res.json(); parsed = true; } catch {}
+    if (!parsed) {
+      data = { message: `接口返回了非 JSON 内容（HTTP ${res.status}），请检查后端地址或接口路径` };
+    } else if (!res.ok && !data.message && !data.detail) {
+      data = { message: `请求失败（HTTP ${res.status}）` };
+    }
     return { ok: res.ok, status: res.status, data };
   } catch {
-    return { ok: false, status: 0, data: {} };
+    return { ok: false, status: 0, data: { message: '无法连接到后端服务，请确认后端已启动且网络正常' } };
   }
 }
 

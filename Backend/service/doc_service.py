@@ -33,6 +33,7 @@ def _meta(item: dict, path: Path) -> dict:
         "category": item.get("category") or "其他",
         "description": item.get("description") or "",
         "icon": item.get("icon") or "📄",
+        "version": item.get("version") or "",
         "public": bool(item.get("public", False)),
         "updated_at": datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="seconds"),
     }
@@ -48,6 +49,17 @@ def list_docs(authenticated: bool) -> dict:
             continue
         out.append(_meta(item, path))
     return {"ok": True, "data": {"documents": out}}
+
+
+def get_doc_meta(slug: str) -> dict | None:
+    for item in _load_index():
+        if item.get("slug") != slug:
+            continue
+        path = _doc_path(item)
+        if not path or not path.is_file():
+            return None
+        return _meta(item, path)
+    return None
 
 
 def get_doc(slug: str, authenticated: bool) -> dict:
