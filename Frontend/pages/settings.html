@@ -55,8 +55,7 @@
         .configured { font-size: 11px; font-weight: 600; color: #43a047; background: #eaf7ec; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
         .configured.off { color: #999; background: #f2f4f7; }
         .model-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
-        .probe-summary { font-size: 12px; color: #888; margin-bottom: 4px; }
-        .probe-note { font-size: 12px; color: #999; line-height: 1.6; margin-bottom: 12px; }
+        .probe-summary { font-size: 12px; color: #888; margin-bottom: 12px; }
         .badge.probe-ok { background: #eaf7ec; color: #43a047; }
         .badge.probe-fail { background: #ffecec; color: #e5484d; }
         .badge.probe-none { background: #f2f4f7; color: #999; }
@@ -83,6 +82,22 @@
         .custom-form input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
         #model-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
         #model-msg:empty { display: none; }
+
+        .kb-system-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid #eef0f3; border-radius: 12px; background: #fbfcfe; }
+        .kb-system-info strong { display: block; font-size: 14px; color: #333; margin-bottom: 4px; }
+        .kb-system-info span { font-size: 12px; color: #888; }
+        .kb-form { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+        .kb-form input, .kb-form textarea { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+        .kb-form input:focus, .kb-form textarea:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .kb-form textarea { min-height: 88px; resize: vertical; line-height: 1.6; }
+        .kb-entries { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .kb-entry { border: 1px solid #eef0f3; border-radius: 10px; background: #fff; padding: 10px 12px; }
+        .kb-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .kb-entry-title { font-size: 13px; font-weight: 600; color: #333; word-break: break-all; }
+        .kb-entry-content { font-size: 12px; color: #666; line-height: 1.6; white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
+        .kb-empty { font-size: 12px; color: #999; padding: 12px; border: 1px dashed #e4e7ed; border-radius: 10px; text-align: center; }
+        #kb-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #kb-msg:empty { display: none; }
     </style>
 </head>
 <body>
@@ -113,7 +128,6 @@
                 <button type="button" class="btn btn-secondary btn-small" id="model-save">保存模型配置</button>
             </div>
             <div class="probe-summary" id="probe-summary"></div>
-            <div class="probe-note">检测方式：文本/推理模型发 1-token chat 请求；OCR/视觉模型发 1 张小图；翻译模型发短句；文生图模型生成 1 张 256×256 小图；向量模型提交 1 条短文本。</div>
             <div class="model-list" id="model-list"></div>
 
             <form class="custom-form" id="custom-model-form">
@@ -130,6 +144,32 @@
                     <span class="configured off" style="margin-left:8px;">添加后仍需点“保存模型配置”</span>
                 </div>
             </form>
+        </section>
+
+        <section class="card">
+            <h2>知识库管理</h2>
+            <p>安工大知识库可随时启用或禁用；自建知识库只属于当前账号。新增条目会自动生成向量，安答回答校园与个人知识问题时会自动检索。</p>
+            <div id="kb-msg"></div>
+
+            <h3>系统知识库</h3>
+            <div class="kb-system-row">
+                <div class="kb-system-info">
+                    <strong>安工大知识库</strong>
+                    <span id="kb-system-status">读取中…</span>
+                </div>
+                <button type="button" class="btn btn-small btn-ghost" id="kb-system-toggle">切换中…</button>
+            </div>
+
+            <h3>我的知识库</h3>
+            <form class="kb-form" id="kb-entry-form">
+                <input type="text" id="kb-title" placeholder="条目标题，如：我的实验室注意事项" maxlength="128" required>
+                <textarea id="kb-content" placeholder="输入这条知识的具体内容，安答会把它纳入个人知识库检索" maxlength="5000" required></textarea>
+                <div>
+                    <button type="submit" class="btn btn-secondary btn-small">添加到个人知识库</button>
+                    <span class="configured off" style="margin-left:8px;">仅当前账号可见</span>
+                </div>
+            </form>
+            <div class="kb-entries" id="kb-entry-list"></div>
         </section>
 
         <section class="card">
@@ -277,14 +317,11 @@
                 const keyState = apiKeyConfigured(model.api_key_env);
                 const keyText = keyState === null ? '无 Key' : (keyState ? 'Key 已配置' : 'Key 未配置');
                 const probe = probeResults[model.model_id];
-                const probeLabel = probe && probe.probe_label ? probe.probe_label : '';
-                const probeText = probe
-                    ? `${probeLabel} ${probe.ok ? '可用 ' + probe.elapsed + 's' : '不可用'}`
-                    : '未检测';
+                const hasTextAbility = Number(weights.chat || 0) > 0;
+                const showProbe = hasTextAbility;
+                const probeText = probe ? (probe.ok ? `可用 ${probe.elapsed}s` : '不可用') : '未检测';
                 const probeClass = probe ? (probe.ok ? 'probe-ok' : 'probe-fail') : 'probe-none';
-                const probeTitle = probe
-                    ? [probe.ability, probe.probe_kind, probe.error].filter(Boolean).map(escapeHtml).join(' · ')
-                    : '';
+                const probeTitle = probe && probe.error ? escapeHtml(probe.error) : '';
                 const weightHtml = modelConfig.abilities.map(ability => `
                     <div class="weight-item">
                         <span>${escapeHtml(ability)}</span>
@@ -302,7 +339,7 @@
                             <span class="badge ${model.custom ? 'custom' : ''}">${model.custom ? '自定义' : '内置'}</span>
                             <span class="badge ${model.enabled === false ? 'off' : ''}">${model.enabled === false ? '已禁用' : '启用中'}</span>
                             <span class="configured ${keyState ? '' : 'off'}">${keyText}</span>
-                            <span class="badge ${probeClass}" title="${probeTitle}">${probeText}</span>
+                            ${showProbe ? `<span class="badge ${probeClass}" title="${probeTitle}">${probeText}</span>` : ''}
                         </summary>
                         <div class="model-body">
                             <div class="model-meta">
@@ -337,7 +374,14 @@
             list.querySelectorAll('[data-remove-model]').forEach(button => {
                 button.addEventListener('click', e => {
                     const modelId = e.target.dataset.removeModel;
+                    const removed = modelConfig.models.find(m => m.model_id === modelId);
                     modelConfig.models = modelConfig.models.filter(m => m.model_id !== modelId);
+                    if (removed && removed.api_key_env &&
+                        !modelConfig.models.some(m => m.api_key_env === removed.api_key_env)) {
+                        modelConfig.api_keys = modelConfig.api_keys.filter(k => k.env_key !== removed.api_key_env);
+                        delete pendingEnvValues[removed.api_key_env];
+                    }
+                    renderApiKeys();
                     renderModels();
                     showModelMsg('已从列表移除，点击“保存模型配置”后生效', true);
                 });
@@ -574,8 +618,125 @@
             }
         });
 
+        let kbConfig = { system_enabled: true, system_status: {}, entries: [] };
+
+        function showKbMsg(text, ok = false) {
+            const box = $('kb-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function applyKnowledgeView(data) {
+            kbConfig = data || { system_enabled: true, system_status: {}, entries: [] };
+            renderKnowledge();
+        }
+
+        function renderKnowledge() {
+            const status = kbConfig.system_status || {};
+            const statusText = !kbConfig.system_enabled
+                ? '已禁用'
+                : (status.ok ? '已就绪 · ' + (status.chunks || 0) + ' 条' : (status.reason || '未就绪'));
+            const statusEl = $('kb-system-status');
+            statusEl.textContent = statusText;
+            statusEl.style.color = !kbConfig.system_enabled ? '#999' : (status.ok ? '#43a047' : '#e53935');
+
+            const toggle = $('kb-system-toggle');
+            toggle.textContent = kbConfig.system_enabled ? '禁用' : '启用';
+            toggle.className = 'btn btn-small ' + (kbConfig.system_enabled ? 'btn-ghost' : 'btn-secondary');
+
+            const list = $('kb-entry-list');
+            const entries = kbConfig.entries || [];
+            if (!entries.length) {
+                list.innerHTML = '<div class="kb-empty">还没有个人知识条目，先在上面添加一条吧～</div>';
+                return;
+            }
+            list.innerHTML = entries.map(entry => {
+                const full = entry.content || '';
+                const preview = full.length > 240 ? full.slice(0, 240) + '…' : full;
+                return '<div class="kb-entry">' +
+                    '<div class="kb-entry-head">' +
+                    '<span class="kb-entry-title">' + escapeHtml(entry.title) + '</span>' +
+                    '<button type="button" class="btn btn-ghost btn-small" data-kb-delete="' + entry.id + '">删除</button>' +
+                    '</div>' +
+                    '<div class="kb-entry-content">' + escapeHtml(preview) + '</div>' +
+                    '</div>';
+            }).join('');
+            list.querySelectorAll('[data-kb-delete]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const entryId = button.dataset.kbDelete;
+                    button.disabled = true;
+                    const res = await api('/settings/knowledge/entries/' + entryId, { method: 'DELETE' });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showKbMsg(res.data.message || res.data.detail || '删除失败');
+                        button.disabled = false;
+                        return;
+                    }
+                    applyKnowledgeView(res.data.data);
+                    showKbMsg(res.data.message || '已删除', true);
+                });
+            });
+        }
+
+        async function loadKnowledge() {
+            const res = await api('/settings/knowledge');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showKbMsg(res.data.message || res.data.detail || '知识库配置读取失败');
+                return;
+            }
+            applyKnowledgeView(res.data.data);
+        }
+
+        $('kb-system-toggle').addEventListener('click', async () => {
+            const btn = $('kb-system-toggle');
+            btn.disabled = true;
+            const res = await api('/settings/knowledge/system', {
+                method: 'POST',
+                body: JSON.stringify({ enabled: !kbConfig.system_enabled }),
+            });
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showKbMsg(res.data.message || res.data.detail || '切换失败');
+                btn.disabled = false;
+                return;
+            }
+            applyKnowledgeView(res.data.data);
+            showKbMsg(res.data.message || '已切换', true);
+        });
+
+        $('kb-entry-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const title = $('kb-title').value.trim();
+            const content = $('kb-content').value.trim();
+            if (!title || !content) { showKbMsg('标题和内容都要填写哦'); return; }
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                const res = await api('/settings/knowledge/entries', {
+                    method: 'POST',
+                    body: JSON.stringify({ title, content }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showKbMsg(res.data.message || res.data.detail || '添加失败');
+                    return;
+                }
+                applyKnowledgeView(res.data.data);
+                $('kb-entry-form').reset();
+                showKbMsg(res.data.message || '已加入个人知识库', true);
+            } catch {
+                showKbMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '添加到个人知识库';
+            }
+        });
+
         loadProfile();
         loadModelConfig();
+        loadKnowledge();
     </script>
 </body>
 </html>

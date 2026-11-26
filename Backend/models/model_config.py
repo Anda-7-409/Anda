@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Integer, Text
+from sqlalchemy import Boolean, Column, DateTime, Integer, Text
 
 from Backend.database import Base
 
@@ -18,4 +18,5 @@ class UserModelConfig(Base):
     probe_state = Column(Text, default="{}", nullable=False)
     calling_times = Column(Text, default="{}", nullable=False)
     probed_at = Column(DateTime, nullable=True)
+    system_kb_enabled = Column(Boolean, default=True, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -141,6 +141,18 @@ def save_config(db: Session, user_id: int, models, api_keys=None) -> dict:
 
     current = get_config(db, user_id)
     stored_keys = dict(current["api_keys"] or {})
+
+    # 删除自定义模型时，清理只属于该模型的密钥；内置服务密钥和无关键项保留
+    old_custom_keys = {
+        m.get("api_key_env") for m in (current.get("custom_models") or [])
+        if isinstance(m, dict) and m.get("api_key_env")
+    }
+    new_custom_keys = {m.get("api_key_env") for m in custom_models if m.get("api_key_env")}
+    builtin_keys = {item["env_key"] for item in model_config_service.API_KEY_FIELDS}
+    for env_key in old_custom_keys - new_custom_keys:
+        if env_key not in builtin_keys:
+            stored_keys.pop(env_key, None)
+
     for env_key, value in cleaned_keys.items():
         if value:
             stored_keys[env_key] = value

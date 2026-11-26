@@ -5,6 +5,8 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 9 | 2026-11-27 | 数据库迁移验证命令中 PowerShell 引号与 SQLAlchemy 2.x 参数绑定使用错误 | 【已解决】 | [E9](#e9-2026-11-27--数据库迁移验证命令错误已解决) |
+| 8 | 2026-11-27 | 删除自定义模型后，对应的 API Key 配置项仍残留（实现错误） | 【已解决】 | [E8](#e8-2026-11-27--删除自定义模型后-api-key-残留已解决) |
 | 7 | 2026-11-27 | 一行命令中 `raise SystemExit(...) if not user else None` 报 `TypeError: exceptions must derive from BaseException` | 【已解决】 | [E7](#e7-2026-11-27--条件表达式中-raise-导致-typeerror已解决) |
 | 6 | 2026-11-27 | PowerShell 安全删除守卫阻止删除临时验证脚本 `test/_tmp_user_config_check.py` | 【待处理】 | [E6](#e6-2026-11-27--安全删除守卫阻止删除临时脚本待处理) |
 | 5 | 2026-11-27 | 从 `test/` 目录直接运行临时脚本报 `ModuleNotFoundError: No module named 'Backend'` | 【已解决】 | [E5](#e5-2026-11-27--临时脚本路径导致-backend-模块找不到已解决) |
@@ -12,6 +14,43 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E9：2026-11-27 · 数据库迁移验证命令错误【已解决】
+
+**现象**：验证 user_knowledge_entry 表是否创建时，内联命令先后报 `SyntaxError: '(' was never closed` 和 `sqlalchemy.exc.ArgumentError: List argument must consist only of dictionaries`。
+
+**根因**：
+
+- PowerShell 双引号包裹的 python -c 中又写了未转义的双引号，导致 Python 字符串提前闭合。
+- SQLAlchemy 2.x 的 execute(text(...), params) 应以字典传命名参数，传位置元组不符合当前版本要求。
+
+**解决**：
+
+- 内联命令里统一使用单引号包 Python 字符串，避免与 PowerShell 双引号冲突。
+- 使用命名参数字典：`text('SELECT name FROM sqlite_master WHERE type=:t AND name=:n')` 配合 `{'t':'table','n':'user_knowledge_entry'}`。
+
+**验证**：重新执行后确认 system_kb_enabled 字段存在、user_knowledge_entry 表已创建。
+
+---
+
+## E8：2026-11-27 · 删除自定义模型后 API Key 残留【已解决】
+
+**现象**：从模型列表删除自定义模型 my-qwen 后，“自定义模型 · my-qwen / 已配置 / 留空保持原值，输入则覆盖”的 API Key 配置项仍然留在设置页。
+
+**根因**：这是实现错误，不是用户操作问题。
+
+- 前端删除按钮只从 `modelConfig.models` 中过滤模型，没有同步移除 `modelConfig.api_keys` 与 `pendingEnvValues` 中对应的 Key。
+- 后端 `save_config()` 合并用户密钥时，没有根据新旧 `custom_models` 清理已被删除模型专属的 Key。
+
+**解决**：
+
+- 前端删除自定义模型时，检查是否还有其他模型共用该 `api_key_env`；没有则同步移除 Key 输入框和待保存值。
+- 后端保存配置时对比删除前后的自定义模型 Key 集合，清理已删除模型专属的 Key；内置服务 Key 和与模型无关的用户配置保留。
+- 多个自定义模型共用同一个 Key 时，最后一个模型删除后才清理。
+
+**验证**：Python 语法检查、设置页 JavaScript `node --check`、用户配置单测均通过；删除自定义模型并保存后对应 Key 被移除，无关 Key 保留。
 
 ---
 

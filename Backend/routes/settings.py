@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from Backend.database import get_db
-from Backend.service import auth_service, user_model_config_service
+from Backend.service import auth_service, user_knowledge_service, user_model_config_service
 
 router = APIRouter()
 
@@ -14,6 +14,15 @@ router = APIRouter()
 class SaveModelsRequest(BaseModel):
     models: List[Dict[str, Any]]
     env_values: Dict[str, str] = {}
+
+
+class KnowledgeEntryRequest(BaseModel):
+    title: str
+    content: str
+
+
+class SystemKnowledgeRequest(BaseModel):
+    enabled: bool
 
 
 def _ok(message="ok", data=None):
@@ -52,3 +61,47 @@ def probe_models(user=Depends(auth_service.get_current_user), db: Session = Depe
     if not result["ok"]:
         return _fail(result["message"])
     return _ok(result["message"], result.get("data"))
+
+
+@router.get("/knowledge")
+def get_knowledge(user=Depends(auth_service.get_current_user), db: Session = Depends(get_db)):
+    result = user_knowledge_service.get_view(db, user.id)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(data=result["data"])
+
+
+@router.post("/knowledge/system")
+def set_system_knowledge(
+    req: SystemKnowledgeRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_knowledge_service.set_system_enabled(db, user.id, req.enabled)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_knowledge_service.get_view(db, user.id).get("data"))
+
+
+@router.post("/knowledge/entries")
+def add_knowledge_entry(
+    req: KnowledgeEntryRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_knowledge_service.add_entry(db, user.id, req.title, req.content)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_knowledge_service.get_view(db, user.id).get("data"))
+
+
+@router.delete("/knowledge/entries/{entry_id}")
+def delete_knowledge_entry(
+    entry_id: int,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_knowledge_service.delete_entry(db, user.id, entry_id)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_knowledge_service.get_view(db, user.id).get("data"))

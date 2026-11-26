@@ -45,11 +45,13 @@ def _migrate_user_model_config_columns():
                 conn.execute(text(f"ALTER TABLE user_model_config ADD COLUMN {col} TEXT DEFAULT '{{}}'"))
         if "probed_at" not in cols:
             conn.execute(text("ALTER TABLE user_model_config ADD COLUMN probed_at DATETIME"))
+        if "system_kb_enabled" not in cols:
+            conn.execute(text("ALTER TABLE user_model_config ADD COLUMN system_kb_enabled BOOLEAN DEFAULT 1"))
         conn.commit()
 
 def init_db():
     Data_Dir.mkdir(parents=True, exist_ok=True)
-    from Backend.models import user, schedule, memo, reminder, chat, model_config
+    from Backend.models import user, schedule, memo, reminder, chat, model_config, user_knowledge
     Base.metadata.create_all(bind=engine)
     _migrate_user_columns()
     _migrate_user_model_config_columns()

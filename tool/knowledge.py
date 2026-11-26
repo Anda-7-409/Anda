@@ -110,35 +110,69 @@ def _search(query: str, top_k=TOP_K):
 
 
 def knowledge_tool(utterance, user_id, **_):
-    # 工具契约：fn(utterance, user_id, **_) -> dict；utterance 为 FC 生成的 task 参数
-    if not (utterance or "").strip():
+    # 工具契约：fn(utterance, user_id, **_) -> dict；支持系统知识库开关 + 用户个人知识库
+    question = (utterance or "").strip()
+    if not question:
         return {"ok": False, "message": "问题不能为空哦 ~"}
-    got = _search(utterance.strip())
-    if not got["ok"]:
-        return got
-    hits = got["data"]["hits"]
-    # 阈值只挡"一条相关都没有"：top1 低于阈值说明整个知识库与问题无关（硬闯也没意义 (´･ω･`)）
-    if not hits or hits[0][0] < SIM_THRESHOLD:
-        return {"ok": True, "data": {
-            "answer": "知识库里暂时没有相关内容，可以换个说法问问，或让我联网搜索哦 ~",
-            "hits": []}}
-    # 片段块带真实条目号：模型只能照着引用，溯源数据一律来自检索而非模型口头转述
-    block = "\n\n".join(
-        f"【片段{i + 1} · 知识条目{no}】\n{c}"
-        for i, (_, c, no) in enumerate(hits))
-    try:
-        msg, _ = model_router.chat("general", [
-            {"role": "system", "content": prompts.P("knowledge.sys_rag")},
-            {"role": "user", "content": prompts.P(
-                "knowledge.user_rag", block=block, utterance=utterance.strip())},
-        ])
-        answer = (msg.get("content") or "").strip()
-    except Exception:
-        # 生成链全挂时把检索片段原样给用户，检索结果不丢（最后这点体面得保住）
-        answer = block
-    return {"ok": True, "data": {"answer": answer, "hits": [
-        {"no": no, "score": round(s, 3), "content": c} for s, c, no in hits]}}
 
+    from Backend.database import SessionLocal
+    from Backend.service import user_knowledge_service
+
+    db = SessionLocal()
+    try:
+        system_enabled = user_knowledge_service.get_system_enabled(db, user_id) if user_id else True
+        hits = []
+        system_error = None
+
+        if system_enabled:
+            got = _search(question)
+            if got["ok"]:
+                hits.extend([
+                    {"score": s, "no": f"知识条目{no}", "content": c, "source": "system"}
+                    for s, c, no in got["data"]["hits"]
+                ])
+            else:
+                system_error = got.get("message")
+
+        if user_id:
+            hits.extend(user_knowledge_service.search(db, user_id, question))
+
+        hits.sort(key=lambda h: -h["score"])
+        hits = hits[:TOP_K]
+
+        if not hits:
+            if system_error:
+                return {"ok": False, "message": system_error}
+            message = ("安工大知识库已禁用，且你的个人知识库还没有相关条目～"
+                       if not system_enabled else
+                       "知识库里暂时没有相关内容，可以换个说法问问，或让我联网搜索哦 ~")
+            return {"ok": True, "data": {"answer": message, "hits": []}}
+
+        if hits[0]["score"] < SIM_THRESHOLD:
+            return {"ok": True, "data": {
+                "answer": "知识库里暂时没有相关内容，可以换个说法问问，或让我联网搜索哦 ~",
+                "hits": []}}
+
+        block = "\n\n".join(
+            f"【片段{i + 1} · {h['no']}】\n{h['content']}"
+            for i, h in enumerate(hits))
+        try:
+            msg, _ = model_router.chat("general", [
+                {"role": "system", "content": prompts.P("knowledge.sys_rag")},
+                {"role": "user", "content": prompts.P(
+                    "knowledge.user_rag", block=block, utterance=question)},
+            ])
+            answer = (msg.get("content") or "").strip()
+        except Exception:
+            answer = block
+
+        return {"ok": True, "data": {
+            "answer": answer,
+            "hits": [{"no": h["no"], "score": round(h["score"], 3),
+                      "content": h["content"], "source": h.get("source", "system")}
+                     for h in hits]}}
+    finally:
+        db.close()
 
 def status():
     # /health 用：知识库索引状态

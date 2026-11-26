@@ -36,20 +36,6 @@ SPEED_W = 0.3
 _DEFAULT_CALLING_TIME = 8
 _CALLING_TIMES = {}
 
-# 能力探活配置：按模型权重最高的可检测能力选择最小化请求，避免用 chat 请求误判 OCR/向量/生图模型
-_TINY_PNG_DATA_URL = (
-    "data:image/png;base64,"
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
-)
-_PROBE_ABILITY_PRIORITY = [
-    "text_to_image", "embedding", "ocr", "vision", "translation",
-    "chat", "tool_use", "reasoning", "code", "general", "long_context", "math",
-]
-_PROBE_LABELS = {
-    "chat": "文本", "translation": "翻译", "vision": "视觉/OCR",
-    "image": "文生图", "embedding": "向量",
-}
-
 
 def _all_models() -> dict:
     models = dict(_MODELS)
@@ -257,79 +243,29 @@ def status():
     return out
 
 
-def _probe_target(model: dict):
-    """按权重最高的可检测能力选择探活类型。"""
-    weights = model.get("ability_weights") or {}
-    for ability in _PROBE_ABILITY_PRIORITY:
-        if weights.get(ability, 0) <= 0:
-            continue
-        if ability in ("vision", "ocr"):
-            return ability, "vision"
-        if ability == "translation":
-            return ability, "translation"
-        if ability == "text_to_image":
-            return ability, "image"
-        if ability == "embedding":
-            return ability, "embedding"
-        return ability, "chat"
-    return None, None
-
-
-def _probe_payload(model: dict, kind: str):
-    name = model["model_name"]
-    if kind == "chat":
-        return {"model": name, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1}, 8
-    if kind == "translation":
-        return {"model": name,
-                "messages": [{"role": "user", "content": "Translate 'hello' to Chinese."}],
-                "max_tokens": 8}, 8
-    if kind == "vision":
-        return {"model": name, "messages": [{"role": "user", "content": [
-            {"type": "text", "text": "Reply OK."},
-            {"type": "image_url", "image_url": {"url": _TINY_PNG_DATA_URL}},
-        ]}], "max_tokens": 1}, 10
-    if kind == "image":
-        return {"model": name, "prompt": "a small red circle", "n": 1, "size": "256x256"}, 20
-    if kind == "embedding":
-        return {"model": name, "input": "hello"}, 8
-    return None, 8
-
-
-def _probe_response_ok(data, kind: str) -> bool:
-    if not isinstance(data, dict):
-        return False
-    if kind in ("chat", "translation", "vision"):
-        return bool(data.get("choices"))
-    if kind == "embedding":
-        return bool(data.get("data"))
-    if kind == "image":
-        return bool(data.get("data") or data.get("images"))
-    return False
-
-
 def probe_down() -> dict:
-    """手动探活：按模型能力发最小化请求，返回按用户保存的结果与排序分。"""
+    """文本探活：只对具备 chat 能力且配置了 Key 的模型发 1-token 请求。"""
     results = {}
     checked_at = time.strftime("%Y-%m-%d %H:%M:%S")
     for mid in _all_models():
         m = _effective_model(mid)
         if not m or not m.get("enabled", True):
             continue
-        ability, kind = _probe_target(m)
-        if not kind:
+        if m["ability_weights"].get("chat", 0) <= 0:
             continue
         api_key = _api_key(m)
         if not api_key:
-            continue
-        payload, timeout = _probe_payload(m, kind)
-        if payload is None:
             continue
 
         ok, err = False, ""
         t0 = time.monotonic()
         try:
             headers = {"Authorization": f"Bearer {api_key}"}
-            r = httpx.post(m["endpoint"], headers=headers, json=payload, timeout=timeout)
+            r = httpx.post(m["endpoint"], headers=headers,
+                           json={"model": m["model_name"],
+                                 "messages": [{"role": "user", "content": "hi"}],
+                                 "max_tokens": 1},
+                           timeout=8)
             if r.status_code >= 400:
                 err = f"HTTP {r.status_code}"
             else:
@@ -337,7 +273,7 @@ def probe_down() -> dict:
                     data = r.json()
                 except Exception:
                     data = None
-                ok = _probe_response_ok(data, kind)
+                ok = bool(data.get("choices")) if isinstance(data, dict) else False
                 if not ok:
                     err = "响应格式不符合预期"
         except Exception as e:
@@ -351,14 +287,10 @@ def probe_down() -> dict:
             "error": err,
             "elapsed": elapsed,
             "score": score,
-            "ability": ability,
-            "probe_kind": kind,
-            "probe_label": _PROBE_LABELS.get(kind, kind),
         }
         _probe_state[mid] = results[mid]
         _CALLING_TIMES[mid] = score
-        log.info("探活量化 -> %s（%s/%s）%s，等待评分 %s",
-                 mid, ability, kind, "成功" if ok else "失败", score)
+        log.info("文本探活 -> %s %s，等待评分 %s", mid, "成功" if ok else "失败", score)
     return results
 
 
