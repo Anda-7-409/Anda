@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账号设置 - 安答：校园AI Agent助手</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; min-height: 100vh; background: linear-gradient(135deg, #dbeafe 0%, #ede9fe 100%); background-attachment: fixed; color: #333; }
+        .container { max-width: 900px; margin: 48px auto; padding: 24px; }
+        .logo { text-align: center; font-size: 28px; font-weight: bold; color: #1a73e8; margin-bottom: 8px; }
+        .title { text-align: center; font-size: 22px; font-weight: 600; color: #333; letter-spacing: 2px; line-height: 1.3; }
+        .subtitle { text-align: center; color: #666; font-size: 14px; margin: 8px 0 24px; letter-spacing: .5px; line-height: 1.7; }
+        #msg { text-align: center; font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #msg:empty { display: none; }
+        .card { background: #fff; border-radius: 16px; padding: 22px 24px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,.8); box-shadow: 0 1px 2px rgba(26,115,232,.10), 0 4px 12px rgba(26,115,232,.10), 0 20px 40px rgba(26,115,232,.14); }
+        .card h2 { font-size: 16px; color: #222; margin-bottom: 12px; }
+        .card h3 { font-size: 14px; color: #333; margin: 18px 0 10px; }
+        .card p { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
+        .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px dashed #eef0f3; font-size: 14px; }
+        .profile-row:last-child { border-bottom: none; }
+        .profile-row span { color: #999; flex-shrink: 0; }
+        .profile-row strong { color: #333; font-weight: 600; text-align: right; word-break: break-all; }
+        .btn { padding: 10px 18px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s ease; }
+        .btn:disabled { cursor: not-allowed; opacity: .65; }
+        .btn-secondary { background: linear-gradient(135deg, #1a73e8, #6366f1); color: #fff; box-shadow: 0 4px 12px rgba(26,115,232,.28); }
+        .btn-secondary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn-danger { background: linear-gradient(135deg, #ff6b6b, #e5484d); color: #fff; box-shadow: 0 4px 12px rgba(229,72,77,.28); }
+        .btn-danger:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn-ghost { background: #f5f7fa; color: #666; }
+        .btn-ghost:hover:not(:disabled) { background: #eef0f3; }
+        .btn-small { padding: 6px 12px; font-size: 12px; }
+        .card.danger { border-color: #f5c6c6; background: linear-gradient(180deg, #fff 0%, #fff7f7 100%); }
+        .card.danger h2 { color: #c0392b; }
+        .auth-links { margin-top: 16px; text-align: center; font-size: 13px; }
+        .auth-links a { color: #1a73e8; text-decoration: none; }
+        .footer { text-align: center; color: #999; font-size: 12px; margin-top: 32px; }
+        .modal-mask { display: none; position: fixed; inset: 0; background: rgba(16,24,40,.48); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 80; align-items: center; justify-content: center; padding: 20px; }
+        .modal-mask.show { display: flex; }
+        .modal { width: min(440px, 100%); background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 24px 64px rgba(16,24,40,.32); animation: modal-pop .2s ease-out; }
+        .modal h3 { font-size: 18px; color: #c0392b; margin-bottom: 8px; }
+        .modal-tip { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 18px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; color: #333; margin-bottom: 6px; font-weight: 600; }
+        .form-group input { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; outline: none; }
+        .form-group input:focus { border-color: #e5484d; box-shadow: 0 0 0 3px rgba(229,72,77,.12); }
+        .modal-msg { min-height: 18px; font-size: 13px; color: #e53935; margin-bottom: 12px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        @keyframes modal-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+
+        .api-key-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+        .key-item label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: #333; margin-bottom: 6px; }
+        .key-item input { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; }
+        .key-item input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .configured { font-size: 11px; font-weight: 600; color: #43a047; background: #eaf7ec; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+        .configured.off { color: #999; background: #f2f4f7; }
+        .model-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+        .probe-summary { font-size: 12px; color: #888; margin-bottom: 4px; }
+        .probe-note { font-size: 12px; color: #999; line-height: 1.6; margin-bottom: 12px; }
+        .badge.probe-ok { background: #eaf7ec; color: #43a047; }
+        .badge.probe-fail { background: #ffecec; color: #e5484d; }
+        .badge.probe-none { background: #f2f4f7; color: #999; }
+        .model-list { display: flex; flex-direction: column; gap: 10px; }
+        .model-item { border: 1px solid #eef0f3; border-radius: 12px; background: #fbfcfe; overflow: hidden; }
+        .model-item summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; font-size: 13px; list-style: none; }
+        .model-item summary::-webkit-details-marker { display: none; }
+        .model-item[open] summary { border-bottom: 1px solid #eef0f3; background: #f6f9ff; }
+        .model-id { flex: 1; font-weight: 600; color: #333; word-break: break-all; }
+        .badge { font-size: 11px; font-weight: 600; border-radius: 10px; padding: 2px 8px; white-space: nowrap; background: #e8f0fe; color: #1a73e8; }
+        .badge.custom { background: #f3e8ff; color: #722ed1; }
+        .badge.off { background: #f2f4f7; color: #999; }
+        .model-body { padding: 14px; }
+        .model-meta { font-size: 12px; color: #888; line-height: 1.8; margin-bottom: 12px; word-break: break-all; }
+        .weight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+        .weight-item { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #eef0f3; border-radius: 8px; padding: 6px 8px; font-size: 12px; color: #555; }
+        .weight-item span { flex: 1; }
+        .weight-item input { width: 70px; padding: 5px 6px; border: 1px solid #e4e7ed; border-radius: 6px; font-size: 12px; outline: none; }
+        .weight-item input:focus { border-color: #1a73e8; }
+        .model-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+        .custom-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; border-top: 1px dashed #e4e7ed; padding-top: 16px; margin-top: 18px; }
+        .custom-form .full { grid-column: 1 / -1; }
+        .custom-form input { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; }
+        .custom-form input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        #model-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #model-msg:empty { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">安 答</div>
+        <div class="title">设置</div>
+        <div class="subtitle">管理账号、模型与登录状态～</div>
+        <div id="msg"></div>
+
+        <section class="card">
+            <h2>账号信息</h2>
+            <div class="profile-row"><span>用户名</span><strong id="profile-username">读取中…</strong></div>
+            <div class="profile-row"><span>邮箱</span><strong id="profile-email">读取中…</strong></div>
+        </section>
+
+        <section class="card">
+            <h2>模型配置</h2>
+            <p>可禁用内置模型、填写自己的 API Key、添加 OpenAI 兼容的自定义模型，并调整每个模型的能力权重。所有配置<strong>仅对当前账号生效</strong>，保存在服务端用户配置中；API Key 不会在页面回显。首次保存配置时会自动检测一次模型可用性，之后只在你点击“模型可用性检测”时重新检测。</p>
+            <div id="model-msg"></div>
+
+            <h3>个人 API Key 配置（仅本账号生效）</h3>
+            <div class="api-key-grid" id="api-key-list"></div>
+
+            <h3>模型列表与能力权重</h3>
+            <div class="model-toolbar">
+                <button type="button" class="btn btn-ghost btn-small" id="model-reload">重新读取</button>
+                <button type="button" class="btn btn-ghost btn-small" id="model-probe">模型可用性检测</button>
+                <button type="button" class="btn btn-secondary btn-small" id="model-save">保存模型配置</button>
+            </div>
+            <div class="probe-summary" id="probe-summary"></div>
+            <div class="probe-note">检测方式：文本/推理模型发 1-token chat 请求；OCR/视觉模型发 1 张小图；翻译模型发短句；文生图模型生成 1 张 256×256 小图；向量模型提交 1 条短文本。</div>
+            <div class="model-list" id="model-list"></div>
+
+            <form class="custom-form" id="custom-model-form">
+                <div class="full"><h3>新增自定义模型</h3></div>
+                <input type="text" id="custom-id" placeholder="模型 ID，如 my-qwen" required>
+                <input type="text" id="custom-name" placeholder="model_name，如 Qwen/Qwen3-8B">
+                <input type="text" id="custom-provider" placeholder="provider，默认 custom">
+                <input type="text" id="custom-endpoint" placeholder="https://api.example.com/v1/chat/completions" required>
+                <input type="text" id="custom-key-env" placeholder="Key 环境变量名，留空自动生成；填 - 表示无需 Key">
+                <input type="password" id="custom-key" placeholder="该模型的 API Key（可选，仅本账号保存）">
+                <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,vision:5" required>
+                <div class="full">
+                    <button type="submit" class="btn btn-ghost btn-small">添加到列表（暂存）</button>
+                    <span class="configured off" style="margin-left:8px;">添加后仍需点“保存模型配置”</span>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>退出登录</h2>
+            <p>退出后需要重新登录；本机保存的对话、备忘和提醒缓存也会一并清除，避免下一位使用者看到残留数据。</p>
+            <button type="button" class="btn btn-secondary" id="logout-btn">退出登录</button>
+        </section>
+
+        <section class="card danger">
+            <h2>注销账号</h2>
+            <p>注销后账号、聊天记录、课表、备忘、提醒和云盘文件都会被永久删除，且无法恢复。请确认不再需要使用安答后再操作。</p>
+            <button type="button" class="btn btn-danger" id="delete-open">注销账号</button>
+        </section>
+
+        <div class="auth-links">
+            <a href="./agent_ai.html">← 返回工作台</a>
+        </div>
+        <div class="footer">
+            <div class="copyright">© 2026 安答. All rights reserved.</div>
+        </div>
+    </div>
+
+    <div class="modal-mask" id="delete-modal">
+        <div class="modal">
+            <h3>确认注销账号</h3>
+            <div class="modal-tip">这一步不可撤销。请输入账号密码，并准确输入“注销账号”完成确认。</div>
+            <form id="delete-form">
+                <div class="form-group">
+                    <label for="delete-password">账号密码</label>
+                    <input type="password" id="delete-password" placeholder="请输入当前账号密码" autocomplete="current-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="delete-confirm">确认文字</label>
+                    <input type="text" id="delete-confirm" placeholder="请输入：注销账号" autocomplete="off" required>
+                </div>
+                <div class="modal-msg" id="delete-msg"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" id="delete-cancel">再想想</button>
+                    <button type="submit" class="btn btn-danger" id="delete-submit">确认注销</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) { location.href = '../index.html'; }
+
+        const api = async (url, opts = {}) => {
+            try {
+                const res = await fetch(url, {
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    ...opts,
+                });
+                let data = {};
+                try { data = await res.json(); } catch {}
+                return { ok: res.ok, status: res.status, data };
+            } catch {
+                return { ok: false, status: 0, data: {} };
+            }
+        };
+        const $ = id => document.getElementById(id);
+
+        function showMsg(text, ok = false) {
+            const box = $('msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function showModelMsg(text, ok = false) {
+            const box = $('model-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function clearLocalState() {
+            ['token', 'agent_history', 'memos', 'reminders'].forEach(key => localStorage.removeItem(key));
+        }
+
+        function handleAuthFailure(status) {
+            if (status === 401) {
+                clearLocalState();
+                location.href = '../index.html?logout=1';
+                return true;
+            }
+            return false;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[ch]));
+        }
+
+        let modelConfig = { models: [], api_keys: [], abilities: [] };
+        const pendingEnvValues = {};
+
+        function findModel(modelId) {
+            return modelConfig.models.find(m => m.model_id === modelId);
+        }
+
+        function apiKeyConfigured(envKey) {
+            if (!envKey) return null;
+            if (pendingEnvValues[envKey]) return true;
+            const item = modelConfig.api_keys.find(k => k.env_key === envKey);
+            return item ? item.configured : false;
+        }
+
+        function renderApiKeys() {
+            const list = $('api-key-list');
+            list.innerHTML = modelConfig.api_keys.map(item => `
+                <div class="key-item">
+                    <label>
+                        <span>${escapeHtml(item.label)}</span>
+                        <span class="configured ${item.configured ? '' : 'off'}">${item.configured ? '已配置' : '未配置'}</span>
+                    </label>
+                    <input type="password" data-env-key="${escapeHtml(item.env_key)}"
+                           autocomplete="off"
+                           placeholder="${item.configured ? '留空保持原值，输入则覆盖' : '填写后点“保存模型配置”，仅本账号生效'}">
+                </div>
+            `).join('');
+            list.querySelectorAll('input[data-env-key]').forEach(input => {
+                const key = input.dataset.envKey;
+                if (pendingEnvValues[key]) input.value = pendingEnvValues[key];
+            });
+        }
+
+        function renderProbeSummary() {
+            const probe = modelConfig.probe || {};
+            const results = probe.results || {};
+            const ids = Object.keys(results);
+            const okCount = ids.filter(id => results[id] && results[id].ok).length;
+            const box = $('probe-summary');
+            box.textContent = probe.checked_at
+                ? `最近检测：${probe.checked_at} · ${okCount}/${ids.length} 个模型可用`
+                : '尚未进行模型可用性检测（首次保存配置后会自动检测一次）';
+        }
+
+        function renderModels() {
+            const list = $('model-list');
+            const probeResults = (modelConfig.probe && modelConfig.probe.results) || {};
+            list.innerHTML = modelConfig.models.map(model => {
+                const modelId = escapeHtml(model.model_id);
+                const weights = model.ability_weights || {};
+                const keyState = apiKeyConfigured(model.api_key_env);
+                const keyText = keyState === null ? '无 Key' : (keyState ? 'Key 已配置' : 'Key 未配置');
+                const probe = probeResults[model.model_id];
+                const probeLabel = probe && probe.probe_label ? probe.probe_label : '';
+                const probeText = probe
+                    ? `${probeLabel} ${probe.ok ? '可用 ' + probe.elapsed + 's' : '不可用'}`
+                    : '未检测';
+                const probeClass = probe ? (probe.ok ? 'probe-ok' : 'probe-fail') : 'probe-none';
+                const probeTitle = probe
+                    ? [probe.ability, probe.probe_kind, probe.error].filter(Boolean).map(escapeHtml).join(' · ')
+                    : '';
+                const weightHtml = modelConfig.abilities.map(ability => `
+                    <div class="weight-item">
+                        <span>${escapeHtml(ability)}</span>
+                        <input type="number" min="0" max="100" step="0.1"
+                               data-weight-model="${modelId}"
+                               data-ability="${escapeHtml(ability)}"
+                               value="${Number(weights[ability] || 0)}">
+                    </div>
+                `).join('');
+                return `
+                    <details class="model-item">
+                        <summary>
+                            <input type="checkbox" data-enabled-model="${modelId}" ${model.enabled !== false ? 'checked' : ''}>
+                            <span class="model-id">${modelId}</span>
+                            <span class="badge ${model.custom ? 'custom' : ''}">${model.custom ? '自定义' : '内置'}</span>
+                            <span class="badge ${model.enabled === false ? 'off' : ''}">${model.enabled === false ? '已禁用' : '启用中'}</span>
+                            <span class="configured ${keyState ? '' : 'off'}">${keyText}</span>
+                            <span class="badge ${probeClass}" title="${probeTitle}">${probeText}</span>
+                        </summary>
+                        <div class="model-body">
+                            <div class="model-meta">
+                                provider：${escapeHtml(model.provider)}<br>
+                                model_name：${escapeHtml(model.model_name)}<br>
+                                endpoint：${escapeHtml(model.endpoint)}<br>
+                                api_key_env：${escapeHtml(model.api_key_env || '（无）')}
+                            </div>
+                            <div class="weight-grid">${weightHtml}</div>
+                            <div class="model-actions">
+                                ${model.custom ? `<button type="button" class="btn btn-ghost btn-small" data-remove-model="${modelId}">删除模型</button>` : ''}
+                            </div>
+                        </div>
+                    </details>
+                `;
+            }).join('');
+
+            list.querySelectorAll('[data-enabled-model]').forEach(input => {
+                input.addEventListener('change', e => {
+                    const model = findModel(e.target.dataset.enabledModel);
+                    if (model) { model.enabled = e.target.checked; renderModels(); }
+                });
+            });
+            list.querySelectorAll('[data-weight-model]').forEach(input => {
+                input.addEventListener('change', e => {
+                    const model = findModel(e.target.dataset.weightModel);
+                    if (!model) return;
+                    model.ability_weights = model.ability_weights || {};
+                    model.ability_weights[e.target.dataset.ability] = Number(e.target.value || 0);
+                });
+            });
+            list.querySelectorAll('[data-remove-model]').forEach(button => {
+                button.addEventListener('click', e => {
+                    const modelId = e.target.dataset.removeModel;
+                    modelConfig.models = modelConfig.models.filter(m => m.model_id !== modelId);
+                    renderModels();
+                    showModelMsg('已从列表移除，点击“保存模型配置”后生效', true);
+                });
+            });
+        }
+
+        async function loadModelConfig() {
+            const res = await api('/settings/models');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showModelMsg(res.data.message || res.data.detail || '模型配置读取失败，请刷新重试');
+                return;
+            }
+            modelConfig = res.data.data || { models: [], api_keys: [], abilities: [], probe: {} };
+            renderApiKeys();
+            renderModels();
+            renderProbeSummary();
+        }
+
+        function collectEnvValues() {
+            const values = { ...pendingEnvValues };
+            document.querySelectorAll('input[data-env-key]').forEach(input => {
+                const key = input.dataset.envKey;
+                const value = input.value.trim();
+                if (value) values[key] = value;
+                else delete values[key];
+            });
+            return values;
+        }
+
+        function collectModelChanges() {
+            document.querySelectorAll('input[data-weight-model]').forEach(input => {
+                const model = findModel(input.dataset.weightModel);
+                if (!model) return;
+                model.ability_weights = model.ability_weights || {};
+                model.ability_weights[input.dataset.ability] = Number(input.value || 0);
+            });
+            document.querySelectorAll('input[data-enabled-model]').forEach(input => {
+                const model = findModel(input.dataset.enabledModel);
+                if (model) model.enabled = input.checked;
+            });
+            return modelConfig.models;
+        }
+
+        function generateEnvKey(modelId) {
+            const slug = String(modelId).toUpperCase().replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+            return 'CUSTOM_' + slug + '_API_KEY';
+        }
+
+        function parseAbilityWeights(text) {
+            const weights = {};
+            text.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(part => {
+                const pieces = part.split(/[:：]/);
+                if (pieces.length !== 2) throw new Error('能力权重格式应为 chat:8,tool_use:7');
+                const ability = pieces[0].trim();
+                const value = Number(pieces[1].trim());
+                if (!/^[a-z][a-z0-9_]*$/.test(ability)) throw new Error('能力名不合法：' + ability);
+                if (!Number.isFinite(value) || value < 0 || value > 100) throw new Error('权重需在 0~100 之间：' + ability);
+                weights[ability] = value;
+            });
+            if (!Object.keys(weights).length) throw new Error('至少填写一个能力权重');
+            return weights;
+        }
+
+        async function loadProfile() {
+            const res = await api('/auth/me');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showMsg(res.data.message || res.data.detail || '账号信息读取失败，请刷新重试');
+                return;
+            }
+            const user = res.data.data || {};
+            $('profile-username').textContent = user.username || '-';
+            $('profile-email').textContent = user.email || '-';
+        }
+
+        $('logout-btn').addEventListener('click', async () => {
+            const btn = $('logout-btn');
+            btn.disabled = true;
+            btn.textContent = '正在退出…';
+            await api('/auth/logout', { method: 'POST' });
+            clearLocalState();
+            location.href = '../index.html?logout=1';
+        });
+
+        $('model-reload').addEventListener('click', () => {
+            Object.keys(pendingEnvValues).forEach(key => delete pendingEnvValues[key]);
+            loadModelConfig();
+        });
+
+        $('model-probe').addEventListener('click', async () => {
+            const btn = $('model-probe');
+            btn.disabled = true;
+            btn.textContent = '检测中…';
+            showModelMsg('正在检测模型可用性，请稍候…');
+            try {
+                const res = await api('/settings/models/probe', { method: 'POST' });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showModelMsg(res.data.message || res.data.detail || '模型可用性检测失败');
+                    return;
+                }
+                modelConfig = res.data.data || modelConfig;
+                renderApiKeys();
+                renderModels();
+                renderProbeSummary();
+                showModelMsg(res.data.message || '检测完成', true);
+            } catch {
+                showModelMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '模型可用性检测';
+            }
+        });
+
+        $('model-save').addEventListener('click', async () => {
+            const btn = $('model-save');
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                const res = await api('/settings/models/save', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        models: collectModelChanges(),
+                        env_values: collectEnvValues(),
+                    }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showModelMsg(res.data.message || res.data.detail || '模型配置保存失败');
+                    return;
+                }
+                Object.keys(pendingEnvValues).forEach(key => delete pendingEnvValues[key]);
+                showModelMsg(res.data.message || '模型配置已保存，仅对当前账号生效', true);
+                await loadModelConfig();
+            } catch {
+                showModelMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '保存模型配置';
+            }
+        });
+
+        $('custom-model-form').addEventListener('submit', e => {
+            e.preventDefault();
+            try {
+                const modelId = $('custom-id').value.trim();
+                const modelName = $('custom-name').value.trim() || modelId;
+                const provider = $('custom-provider').value.trim() || 'custom';
+                const endpoint = $('custom-endpoint').value.trim();
+                const envKeyRaw = $('custom-key-env').value.trim();
+                const envKey = envKeyRaw === '-' || envKeyRaw.toLowerCase() === 'none'
+                    ? '' : (envKeyRaw || generateEnvKey(modelId));
+                const apiKey = $('custom-key').value.trim();
+                const weights = parseAbilityWeights($('custom-abilities').value);
+
+                if (!modelId || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(modelId)) throw new Error('模型 ID 不合法');
+                if (findModel(modelId)) throw new Error('模型 ID 已存在');
+                if (!/^https?:\/\//.test(endpoint)) throw new Error('endpoint 必须是 http/https 地址');
+                if (envKey && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(envKey)) throw new Error('环境变量名不合法');
+                if (!envKey && apiKey) throw new Error('无需 Key 的模型不要填写 API Key');
+
+                modelConfig.models.push({
+                    model_id: modelId,
+                    provider,
+                    endpoint,
+                    api_key_env: envKey,
+                    model_name: modelName,
+                    timeout: 90,
+                    ability_weights: weights,
+                    enabled: true,
+                    custom: true,
+                });
+                modelConfig.abilities = Array.from(new Set([...modelConfig.abilities, ...Object.keys(weights)])).sort();
+                if (apiKey && envKey) pendingEnvValues[envKey] = apiKey;
+                if (envKey && !modelConfig.api_keys.some(k => k.env_key === envKey)) {
+                    modelConfig.api_keys.push({
+                        env_key: envKey,
+                        label: '自定义模型 · ' + modelId,
+                        configured: true,
+                        custom: true,
+                    });
+                }
+                renderApiKeys();
+                renderModels();
+                $('custom-model-form').reset();
+                showModelMsg('已添加到列表，点击“保存模型配置”后仅对本账号生效', true);
+            } catch (err) {
+                showModelMsg(err.message || '自定义模型参数不合法');
+            }
+        });
+
+        $('delete-open').addEventListener('click', () => {
+            $('delete-password').value = '';
+            $('delete-confirm').value = '';
+            $('delete-msg').textContent = '';
+            $('delete-modal').classList.add('show');
+            $('delete-password').focus();
+        });
+        $('delete-cancel').addEventListener('click', () => $('delete-modal').classList.remove('show'));
+        $('delete-modal').addEventListener('click', e => {
+            if (e.target === $('delete-modal')) $('delete-modal').classList.remove('show');
+        });
+
+        $('delete-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const password = $('delete-password').value;
+            const confirmText = $('delete-confirm').value.trim();
+            const msg = $('delete-msg');
+            const btn = $('delete-submit');
+            msg.style.color = '#e53935';
+            if (!password) { msg.textContent = '请先输入账号密码'; return; }
+            if (confirmText !== '注销账号') { msg.textContent = '请准确输入“注销账号”四个字'; return; }
+            btn.disabled = true;
+            btn.textContent = '正在注销…';
+            msg.textContent = '';
+            try {
+                const res = await api('/auth/delete_account', {
+                    method: 'POST',
+                    body: JSON.stringify({ password }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (res.ok && res.data.code === 0) {
+                    clearLocalState();
+                    location.href = '../index.html?account=deleted';
+                    return;
+                }
+                msg.textContent = res.data.message || res.data.detail || '注销失败，请稍后再试';
+            } catch {
+                msg.textContent = '网络开小差啦，请稍后再试';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '确认注销';
+            }
+        });
+
+        loadProfile();
+        loadModelConfig();
+    </script>
+</body>
+</html>

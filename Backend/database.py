@@ -36,11 +36,23 @@ def _migrate_user_columns():
                 conn.execute(text(f"ALTER TABLE user ADD COLUMN {col} DATETIME"))
         conn.commit()
 
+def _migrate_user_model_config_columns():
+    # 旧库升级：用户级模型配置新增探活结果与排序分字段
+    with engine.connect() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(user_model_config)"))}
+        for col in ("probe_state", "calling_times"):
+            if col not in cols:
+                conn.execute(text(f"ALTER TABLE user_model_config ADD COLUMN {col} TEXT DEFAULT '{{}}'"))
+        if "probed_at" not in cols:
+            conn.execute(text("ALTER TABLE user_model_config ADD COLUMN probed_at DATETIME"))
+        conn.commit()
+
 def init_db():
     Data_Dir.mkdir(parents=True, exist_ok=True)
-    from Backend.models import user, schedule, memo, reminder, chat
+    from Backend.models import user, schedule, memo, reminder, chat, model_config
     Base.metadata.create_all(bind=engine)
     _migrate_user_columns()
+    _migrate_user_model_config_columns()
     print(f"[database] 数据库已就绪 (๑•̀ㅂ•́)و✧ {APP_DB_PATH.as_posix()}")
 
 def close_db():

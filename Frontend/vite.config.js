@@ -15,6 +15,7 @@ export default defineConfig({
       '/upload':'http://localhost:8000',
       '/memo':'http://localhost:8000',
       '/nav':'http://localhost:8000',
+      '/settings':'http://localhost:8000',
     },
   },
 });

@@ -29,11 +29,35 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db()
-        from AI import health
-        health.start()
+        # 模型可用性检测已改为“首次配置自动执行一次 + 设置页手动触发”，不再启动后台轮询
         yield
         close_db()
     app = FastAPI(title="Anda API", version="0.0.1", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def inject_user_model_config(request, call_next):
+        # 每个请求按 token 找到用户，把该用户的模型配置注入模型路由上下文；
+        # 未登录请求沿用全局内置模型设置。
+        from AI import model_router
+        from .database import SessionLocal
+        from .service import auth_service, user_model_config_service
+
+        context_token = None
+        db = SessionLocal()
+        try:
+            user = auth_service.resolve_session_user(db, request.headers.get("authorization"))
+            if user:
+                config = user_model_config_service.get_config(db, user.id)
+                context_token = model_router.set_user_context(config)
+        finally:
+            db.close()
+
+        try:
+            return await call_next(request)
+        finally:
+            if context_token is not None:
+                model_router.reset_user_context(context_token)
+
     register_routes(app)
     @app.get("/health")
     def health():
@@ -47,7 +71,7 @@ def create_app() -> FastAPI:
     return app
 
 def register_routes(app: FastAPI):
-    from .routes import auth, agent, schedule, upload, memo, reminder, nav
+    from .routes import auth, agent, schedule, upload, memo, reminder, nav, settings
     app.include_router(auth.router, prefix="/auth")
     app.include_router(agent.router, prefix="/agent")
     app.include_router(schedule.router, prefix="/schedule")
@@ -55,6 +79,7 @@ def register_routes(app: FastAPI):
     app.include_router(memo.router, prefix="/memo")
     app.include_router(reminder.router, prefix="/reminder")
     app.include_router(nav.router, prefix="/nav")
+    app.include_router(settings.router, prefix="/settings")
 
 
 app = create_app()

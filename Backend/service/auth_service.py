@@ -1,8 +1,10 @@
 import hashlib
 import logging
 import secrets
+import shutil
 import threading
 import time
+from pathlib import Path
 
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
@@ -11,8 +13,12 @@ from typing import Optional
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
-from Backend.config import FRONTEND_BASE_URL, SESSION_TTL_SECONDS, TOKEN_TTL_SECONDS
+from Backend.config import FRONTEND_BASE_URL, SESSION_TTL_SECONDS, TOKEN_TTL_SECONDS, UPLOAD_DIR
 from Backend.database import get_db
+from Backend.models.chat import ChatMessage
+from Backend.models.memo import Memo
+from Backend.models.reminder import Reminder
+from Backend.models.schedule import Course
 from Backend.models.user import User
 from Backend.service import email_service
 
@@ -60,6 +66,7 @@ _LOGIN_IP_LIMIT = (30, 5 * 60)    # 同一 IP：30 次 / 5 分钟（换用户名
 _REGISTER_LIMIT = (10, 3600)      # 同一 IP 注册（触发发信）：10 次 / 小时
 _FORGOT_LIMIT = (10, 3600)        # 同一 IP 忘记密码：10 次 / 小时
 _FORGOT_EMAIL_LIMIT = (5, 3600)   # 同一邮箱收重置邮件：5 封 / 小时（防邮件轰炸，真被刷过才懂有多烦 (。•́︿•̀。)）
+_DELETE_LIMIT = (5, 5 * 60)       # 同一账号注销密码校验：5 次 / 5 分钟（不可逆操作，手抖也不能连点 (＞﹏＜)）
 
 _UNIFIED_FORGOT_MSG = "若该邮箱已注册，重置链接将发送至邮箱，请注意查收（15分钟内有效）"
 
@@ -156,6 +163,50 @@ def logout_user(db: Session, authorization: Optional[str]) -> None:
         db.commit()
 
 
+def delete_account(db: Session, user: User, password: str) -> dict:
+    # 注销是不可逆操作：先验密码，再把用户和全部关联数据一并清掉（一个都不能留 (。•́︿•̀。)）
+    if not _rate_limit(f"delete:u:{user.id}", *_DELETE_LIMIT):
+        log.warning("限流拦截 -> delete_account user_id=%s", user.id)
+        return {"ok": False, "message": "密码验证次数太多啦，5 分钟后再试 (｡•́︿•̀｡)"}
+    if not verify_password(password or "", user.password_hash):
+        log.info("注销失败 -> 密码错误 user_id=%s (＞﹏＜)", user.id)
+        return {"ok": False, "message": "密码不对哦，再核对一下吧 (๑•́ ₃ •̀๑)"}
+
+    user_id, username = user.id, user.username
+    try:
+        db.query(ChatMessage).filter(ChatMessage.user_id == user_id).delete(synchronize_session=False)
+        db.query(Reminder).filter(Reminder.user_id == user_id).delete(synchronize_session=False)
+        db.query(Memo).filter(Memo.user_id == user_id).delete(synchronize_session=False)
+        db.query(Course).filter(Course.user_id == user_id).delete(synchronize_session=False)
+        db.delete(user)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("注销账号失败 -> user_id=%s (╯°□°）╯︵ ┻━┻", user_id)
+        return {"ok": False, "message": "账号注销失败了 (╯°□°）╯︵ ┻━┻ 请稍后再试"}
+
+    # 数据库清完后再尽力删云盘文件：文件删失败也不能把已完成的注销说成失败，只记日志
+    user_dir = Path(UPLOAD_DIR) / str(user_id)
+    try:
+        if user_dir.is_dir():
+            shutil.rmtree(user_dir)
+    except Exception as exc:
+        log.warning("注销后云盘文件清理失败 -> user_id=%s dir=%s：%s (＞﹏＜)", user_id, user_dir, exc)
+
+    log.info("账号注销成功 -> user=%s user_id=%s（关联数据与文件已清理）", username, user_id)
+    return {"ok": True, "message": "账号已注销，聊天记录、日程、备忘和云盘文件都清空啦"}
+
+
+def resolve_session_user(db: Session, authorization: Optional[str]) -> Optional[User]:
+    """按 Bearer token 查当前用户；无效/过期返回 None，不抛异常（供中间件注入用户上下文用）。"""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    user = db.query(User).filter(User.session_token == _token_digest(authorization[7:])).first()
+    if not user or not user.session_expires or user.session_expires < datetime.utcnow():
+        return None
+    return user
+
+
 def get_current_user(
     authorization: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
@@ -163,8 +214,8 @@ def get_current_user(
 
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="你还未登录哟~")
-    user = db.query(User).filter(User.session_token == _token_digest(authorization[7:])).first()
-    if not user or not user.session_expires or user.session_expires < datetime.utcnow():
+    user = resolve_session_user(db, authorization)
+    if not user:
         raise HTTPException(status_code=401, detail="登录凭证过期了呀~ 请重新登录吧 ^-v-")
     return user
 

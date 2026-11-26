@@ -39,6 +39,10 @@ class Update_must(BaseModel):
     password: Optional[str] = None
 
 
+class Delete_account_must(BaseModel):
+    password: str
+
+
 def _ok(message="ok", data=None):
     return {"code": 0, "message": message, "data": data}
 
@@ -84,6 +88,19 @@ def logout(authorization: Optional[str] = Header(default=None), db: Session = De
 def me(user: User = Depends(auth_service.get_current_user)):
     # 查头比token，判断是否过期
     return _ok(data={"user_id": user.id, "username": user.username, "email": user.email})
+
+
+@router.post("/delete_account")
+def delete_account(
+    req: Delete_account_must,
+    user: User = Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    # 注销账号：必须带当前登录态，并再次校验密码；service 负责清理关联数据与文件
+    result = auth_service.delete_account(db, user, req.password)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"])
 
 
 @router.put("/update")

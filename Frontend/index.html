@@ -59,12 +59,26 @@
     </div>
 
     <script>
+        // 退出登录 / 注销账号回来后的提示：让人知道自己是怎么回到登录页的 (´･ω･`)
+        (function () {
+            const params = new URLSearchParams(location.search);
+            const msg = document.getElementById('login-msg');
+            if (params.get('account') === 'deleted') {
+                msg.style.color = '#43a047';
+                msg.textContent = '账号已注销，聊天记录、日程、备忘和云盘文件都清空啦～';
+            } else if (params.get('logout') === '1') {
+                msg.style.color = '#43a047';
+                msg.textContent = '已经退出登录啦，下次见～';
+            }
+        })();
+
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault(); // 拦下整页跳转，表单的事交给 JS (๑•̀ㅂ•́)و✧
             const msg = document.getElementById('login-msg');
             const btn = e.target.querySelector('button');
             btn.disabled = true;
             msg.textContent = '';
+            msg.style.color = '';
             try {
                 const res = await fetch('/auth/login', {
                     method: 'POST',

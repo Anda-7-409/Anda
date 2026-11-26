@@ -1,44 +1,139 @@
-# TODO: 以后部署添加日志记录
 import json, os, logging, time
+from contextvars import ContextVar
 from pathlib import Path
 import httpx
 
 log = logging.getLogger("anda.router")
 AI_DIR = Path(__file__).parent
 
-_MODELS = {m["model_id"]: m for m in json.loads(
-    (AI_DIR / "models.json").read_text("utf-8"))["models"]}
+
+def _load_models() -> dict:
+    data = json.loads((AI_DIR / "models.json").read_text(encoding="utf-8"))
+    return {m["model_id"]: m for m in data.get("models", [])}
+
+
+_MODELS = _load_models()
+
+# 用户级模型配置通过 ContextVar 注入：每个请求只看到自己的启停/权重/自定义模型/API Key
+_USER_MODEL_CONTEXT = ContextVar("anda_user_model_context", default={})
+
+
+def set_user_context(config: dict):
+    return _USER_MODEL_CONTEXT.set(dict(config or {}))
+
+
+def reset_user_context(token) -> None:
+    _USER_MODEL_CONTEXT.reset(token)
+
+
+def _user_context() -> dict:
+    return _USER_MODEL_CONTEXT.get() or {}
+
 
 # 综合权重系数：最终得分 = QUALITY_W * 质量分 + SPEED_W * 等待评分
-# Calling_time 是"等待评分"：等待越久给分越低（值越大=越快=越好），与 ability_weights 同为正向分，直接相加；
-# 即调用方原始公式 model_weights = Calling_time * X + ability_weights * Y。
-# 两项各调 0~1 之间的比重，如更看重速度改 0.5/0.5
 QUALITY_W = 0.7
 SPEED_W = 0.3
-_DEFAULT_CALLING_TIME = 8   # 首轮探活前（及探活不覆盖的非 chat 能力）的等待评分兜底值
+_DEFAULT_CALLING_TIME = 8
+_CALLING_TIMES = {}
+
+# 能力探活配置：按模型权重最高的可检测能力选择最小化请求，避免用 chat 请求误判 OCR/向量/生图模型
+_TINY_PNG_DATA_URL = (
+    "data:image/png;base64,"
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
+)
+_PROBE_ABILITY_PRIORITY = [
+    "text_to_image", "embedding", "ocr", "vision", "translation",
+    "chat", "tool_use", "reasoning", "code", "general", "long_context", "math",
+]
+_PROBE_LABELS = {
+    "chat": "文本", "translation": "翻译", "vision": "视觉/OCR",
+    "image": "文生图", "embedding": "向量",
+}
+
+
+def _all_models() -> dict:
+    models = dict(_MODELS)
+    for custom in _user_context().get("custom_models") or []:
+        if isinstance(custom, dict) and custom.get("model_id"):
+            models[custom["model_id"]] = custom
+    return models
+
+
+def _effective_model(model_id: str) -> dict:
+    raw = _all_models().get(model_id)
+    if not raw:
+        return None
+    ctx = _user_context()
+    model = dict(raw)
+
+    if model.get("custom"):
+        model["enabled"] = bool(model.get("enabled", True))
+    else:
+        disabled = {str(x) for x in ctx.get("disabled_models") or []}
+        model["enabled"] = model_id not in disabled
+
+    weights = dict(model.get("ability_weights") or {})
+    weights.update((ctx.get("weight_overrides") or {}).get(model_id) or {})
+    model["ability_weights"] = weights
+    return model
+
+
+def _api_key(model: dict) -> str:
+    env_key = model.get("api_key_env")
+    if not env_key:
+        return ""
+    user_keys = _user_context().get("api_keys") or {}
+    if user_keys.get(env_key):
+        return user_keys[env_key]
+    return os.environ.get(env_key, "")
+
+
+def _configured(model: dict) -> bool:
+    return bool(not model.get("api_key_env") or _api_key(model))
+
+
+def _calling_time(model_id: str) -> float:
+    user_times = _user_context().get("calling_times") or {}
+    if model_id in user_times:
+        try:
+            return float(user_times[model_id])
+        except (TypeError, ValueError):
+            pass
+    return _CALLING_TIMES.get(model_id, _DEFAULT_CALLING_TIME)
+
 
 def _chain(ability: str):
-    # 按综合权重给模型排队，过滤掉权重为 0、没配 API Key、或压根没这能力的候选——安答的候选链，本质是场层层淘汰赛 (๑•̀ㅂ•́)و✧
-    cands = [m for m in _MODELS.values()
-             if m["ability_weights"].get(ability, 0) > 0
-             and (not m.get("api_key_env") or os.getenv(m["api_key_env"]))]
+    # 按综合权重排队，过滤禁用、权重为 0、未配置 API Key 或没有该能力的候选
+    cands = []
+    for mid, raw in _all_models().items():
+        model = _effective_model(mid)
+        if not model or not model.get("enabled", True):
+            continue
+        if model["ability_weights"].get(ability, 0) <= 0:
+            continue
+        if not _configured(model):
+            continue
+        cands.append(model)
     if not cands:
         return []
-    def score(m):
-        return QUALITY_W * m["ability_weights"][ability] \
-             + SPEED_W * m.get("Calling_time", _DEFAULT_CALLING_TIME)
+    def score(model):
+        return QUALITY_W * model["ability_weights"][ability] \
+             + SPEED_W * _calling_time(model["model_id"])
     return [m["model_id"] for m in sorted(cands, key=score, reverse=True)]
 
+
 def chain(ability: str) -> list:
-    # 公开候选链查询：工具层（如 image_understand）需要逐个候选调用、校验失败再降级，得知道链里都有谁
     return _chain(ability)
 
+
 def model(model_id: str) -> dict:
-    # 单模型配置查询（含 ability_weights，工具层用它判断模型类型：纯 OCR 还是 VLM）
-    return _MODELS[model_id]
+    effective = _effective_model(model_id)
+    if effective is None:
+        raise KeyError(model_id)
+    return effective
+
 
 def _has_image(messages: list) -> bool:
-    # messages 里是否带图片（content 为分块列表且含 image_url 块）
     for m in messages or []:
         c = m.get("content")
         if isinstance(c, list) and any(
@@ -46,23 +141,28 @@ def _has_image(messages: list) -> bool:
             return True
     return False
 
+
 def _vision_filter(chain_ids: list, messages: list) -> list:
-    # 模态白名单：带图片的请求只允许路由到具备 vision 能力的模型，
-    # 防止图片被分给纯文本模型（纯文本模型见图就瞎，还白白烧一次调用）
     if not _has_image(messages):
         return chain_ids
-    vs = [mid for mid in chain_ids if _MODELS[mid]["ability_weights"].get("vision", 0) > 0]
+    vs = []
+    for mid in chain_ids:
+        effective = _effective_model(mid)
+        if effective and effective["ability_weights"].get("vision", 0) > 0:
+            vs.append(mid)
     if len(vs) != len(chain_ids):
         log.info("模态白名单 -> 请求带图片，剔除 %d 个非视觉模型，剩余候选：%s",
                  len(chain_ids) - len(vs), " > ".join(vs) if vs else "（空）")
     return vs
 
+
 def chat_model(model_id: str, messages: list, tools=None):
-    # 调用指定单个模型（工具层逐候选降级用），返回 (message, provider)；
-    # 网络异常原样抛出、内容与 tool_calls 全空返回 None——由调用方决定是否降级到下一个候选
-    m = _MODELS[model_id]
-    headers = {"Authorization": f"Bearer {os.environ[m['api_key_env']]}"
-               } if m.get("api_key_env") else {}
+    # 调用指定单个模型，返回 (message, provider)；网络异常原样抛出，由调用方决定降级
+    m = _effective_model(model_id)
+    if not m:
+        raise KeyError(model_id)
+    api_key = _api_key(m)
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     payload = {"messages": messages}
     if tools:
         payload["tools"] = tools
@@ -75,8 +175,8 @@ def chat_model(model_id: str, messages: list, tools=None):
         return None
     return msg, f"{m.get('provider', 'unknown')}:{model_id}"
 
+
 def chat(ability: str, messages: list, tools=None):
-    # 返回 (message, provider)，全部失败时抛 NoModelError(路由层转错误码 11)——模型链全灭这种惨案，最好一辈子别摊上 (╯°□°）╯︵ ┻━┻
     chain = _vision_filter(_chain(ability), messages)
     log.info("模型路由 -> 能力=%s 候选链=%s (๑•̀ㅂ•́)و✧", ability,
              " > ".join(chain) if chain else "（空）")
@@ -97,15 +197,14 @@ def chat(ability: str, messages: list, tools=None):
     log.warning("模型链全灭 -> 能力=%s，%d 个候选均失败 (╯°□°）╯︵ ┻━┻", ability, len(chain))
     raise NoModelError(ability)
 
+
 def embed(texts: list):
-    # 文本向量化：embeddings 端点与 chat 不同，按 embedding 权重滑链；
-    # 返回与 texts 等长的向量列表，全部失败抛 NoModelError——向量都吐不出来，这位候选先歇着吧 (＞﹏＜)
     for mid in _chain("embedding"):
-        m = _MODELS[mid]
-        if not m["endpoint"].rstrip("/").endswith("embeddings"):
+        m = _effective_model(mid)
+        if not m or not m["endpoint"].rstrip("/").endswith("embeddings"):
             continue
-        headers = {"Authorization": f"Bearer {os.environ[m['api_key_env']]}"
-                   } if m.get("api_key_env") else {}
+        api_key = _api_key(m)
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         t0 = time.monotonic()
         try:
             r = httpx.post(m["endpoint"], headers=headers,
@@ -124,62 +223,147 @@ def embed(texts: list):
     log.warning("模型链全灭 -> 能力=embedding (╯°□°）╯︵ ┻━┻")
     raise NoModelError("embedding")
 
-_probe_state = {}   # model_id -> {"ok": bool, "checked_at": "HH:MM:SS", "error": str}
+
+_probe_state = {}
+
+def reload_models():
+    """重载全局内置模型注册表并清空运行期评分。用户配置仍从 ContextVar 读取。"""
+    global _MODELS
+    _MODELS = _load_models()
+    _probe_state.clear()
+    _CALLING_TIMES.clear()
+    log.info("全局模型注册表已重载 -> 共 %d 个模型 ヾ(≧▽≦*)o", len(_MODELS))
+
 
 def status():
-    # /health 用：已探活模型返回最近一次真实探活结果，没探过的只能退回配置检查凑合 (´･ω･`)
     out = {}
-    for mid, m in _MODELS.items():
-        configured = bool(not m.get("api_key_env") or os.getenv(m["api_key_env"]))
-        entry = {"ok": configured, "checked_at": None}
-        probe = _probe_state.get(mid)
+    for mid in _all_models():
+        m = _effective_model(mid)
+        if not m:
+            continue
+        configured = _configured(m)
+        entry = {"ok": configured and m.get("enabled", True),
+                 "enabled": m.get("enabled", True),
+                 "provider": m.get("provider", "unknown"),
+                 "checked_at": None}
+        user_probe = _user_context().get("probe_state") or {}
+        probe = user_probe.get(mid) or _probe_state.get(mid)
         if probe:
-            entry["ok"] = probe["ok"] and configured
+            entry["ok"] = probe["ok"] and configured and entry["enabled"]
             entry["checked_at"] = probe["checked_at"]
             if probe.get("error"):
                 entry["error"] = probe["error"]
         out[mid] = entry
     return out
 
-def probe_down():
-    # 低频轻量探活：对已配置密钥的 chat 模型发 1-token 请求，结果写入 _probe_state 供 /health 展示；
-    # 仅记录不熔断（真实调用的降级仍由 chat() 自身的滑链承担），探活失败不影响业务路由。
-    # 免费额度金贵，1-token 已是探活界的极限省法，再多真舍不得 (。•́︿•̀。)
-    for mid, m in _MODELS.items():
-        if not (m.get("api_key_env") and os.getenv(m["api_key_env"])):
+
+def _probe_target(model: dict):
+    """按权重最高的可检测能力选择探活类型。"""
+    weights = model.get("ability_weights") or {}
+    for ability in _PROBE_ABILITY_PRIORITY:
+        if weights.get(ability, 0) <= 0:
             continue
-        if m["ability_weights"].get("chat", 0) <= 0:
+        if ability in ("vision", "ocr"):
+            return ability, "vision"
+        if ability == "translation":
+            return ability, "translation"
+        if ability == "text_to_image":
+            return ability, "image"
+        if ability == "embedding":
+            return ability, "embedding"
+        return ability, "chat"
+    return None, None
+
+
+def _probe_payload(model: dict, kind: str):
+    name = model["model_name"]
+    if kind == "chat":
+        return {"model": name, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1}, 8
+    if kind == "translation":
+        return {"model": name,
+                "messages": [{"role": "user", "content": "Translate 'hello' to Chinese."}],
+                "max_tokens": 8}, 8
+    if kind == "vision":
+        return {"model": name, "messages": [{"role": "user", "content": [
+            {"type": "text", "text": "Reply OK."},
+            {"type": "image_url", "image_url": {"url": _TINY_PNG_DATA_URL}},
+        ]}], "max_tokens": 1}, 10
+    if kind == "image":
+        return {"model": name, "prompt": "a small red circle", "n": 1, "size": "256x256"}, 20
+    if kind == "embedding":
+        return {"model": name, "input": "hello"}, 8
+    return None, 8
+
+
+def _probe_response_ok(data, kind: str) -> bool:
+    if not isinstance(data, dict):
+        return False
+    if kind in ("chat", "translation", "vision"):
+        return bool(data.get("choices"))
+    if kind == "embedding":
+        return bool(data.get("data"))
+    if kind == "image":
+        return bool(data.get("data") or data.get("images"))
+    return False
+
+
+def probe_down() -> dict:
+    """手动探活：按模型能力发最小化请求，返回按用户保存的结果与排序分。"""
+    results = {}
+    checked_at = time.strftime("%Y-%m-%d %H:%M:%S")
+    for mid in _all_models():
+        m = _effective_model(mid)
+        if not m or not m.get("enabled", True):
             continue
+        ability, kind = _probe_target(m)
+        if not kind:
+            continue
+        api_key = _api_key(m)
+        if not api_key:
+            continue
+        payload, timeout = _probe_payload(m, kind)
+        if payload is None:
+            continue
+
         ok, err = False, ""
         t0 = time.monotonic()
         try:
-            r = httpx.post(m["endpoint"],
-                           headers={"Authorization": f"Bearer {os.environ[m['api_key_env']]}"},
-                           json={"model": m["model_name"],
-                                 "messages": [{"role": "user", "content": "hi"}],
-                                 "max_tokens": 1},
-                           timeout=8)
-            ok = r.status_code < 400
-            if not ok:
+            headers = {"Authorization": f"Bearer {api_key}"}
+            r = httpx.post(m["endpoint"], headers=headers, json=payload, timeout=timeout)
+            if r.status_code >= 400:
                 err = f"HTTP {r.status_code}"
+            else:
+                try:
+                    data = r.json()
+                except Exception:
+                    data = None
+                ok = _probe_response_ok(data, kind)
+                if not ok:
+                    err = "响应格式不符合预期"
         except Exception as e:
             err = str(e)[:120]
-        elapsed = time.monotonic() - t0
-        _probe_state[mid] = {"ok": ok, "checked_at": time.strftime("%H:%M:%S"),
-                             "error": err, "elapsed": round(elapsed, 2)}
-        if ok:
-            # 用实测返回时间量化等待评分：score = 10 - 秒数，钳制 1~10（越快分越高），
-            # 写回 Calling_time 供 _chain() 综合排序——该字段为纯运行期字段，models.json 无需配置
-            score = max(1, min(10, round(10 - elapsed)))
-            m["Calling_time"] = score
-            log.info("探活量化 -> %s 返回 %.2fs，等待评分更新为 %d", mid, elapsed, score)
-        else:
-            # 探活失败 = 模型当下不可用（限流/超时/宕机）：等待评分清零，沉到候选链底当备胎；
-            # 下轮探活恢复后自动按实测耗时重新打分
-            m["Calling_time"] = 0
-            log.warning("探活失败 -> %s：%s，等待评分更新为 0 (＞﹏＜)", mid, err or "HTTP错误")
+
+        elapsed = round(time.monotonic() - t0, 2)
+        score = max(1, min(10, round(10 - elapsed))) if ok else 0
+        results[mid] = {
+            "ok": ok,
+            "checked_at": checked_at,
+            "error": err,
+            "elapsed": elapsed,
+            "score": score,
+            "ability": ability,
+            "probe_kind": kind,
+            "probe_label": _PROBE_LABELS.get(kind, kind),
+        }
+        _probe_state[mid] = results[mid]
+        _CALLING_TIMES[mid] = score
+        log.info("探活量化 -> %s（%s/%s）%s，等待评分 %s",
+                 mid, ability, kind, "成功" if ok else "失败", score)
+    return results
+
 
 class NoModelError(Exception): pass
+
 
 def _parse_sse_line(line: str):
     if not line.startswith("data:"):
@@ -192,15 +376,15 @@ def _parse_sse_line(line: str):
     except Exception:
         return None
 
+
 def chat_stream(ability: str, messages: list, tools=None):
-    # 流式生成器，全部失败则降级使用非流式；带 tools 时支持 function calling：
-    # 模型决定调工具时产出 {"type":"fc_tool_calls","calls":[{id,name,arguments}]}，
-    # 由调用方执行工具后以 role:"tool" 回填消息再发起下一轮
     chain = _vision_filter(_chain(ability), messages)
     for i, mid in enumerate(chain, 1):
-        m = _MODELS[mid]
-        headers = {"Authorization": f"Bearer {os.environ[m['api_key_env']]}"
-                   } if m.get("api_key_env") else {}
+        m = _effective_model(mid)
+        if not m:
+            continue
+        api_key = _api_key(m)
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         payload = {"messages": messages, "stream": True, "model": m["model_name"],
                    **m.get("extra_body", {})}
         if tools:
@@ -212,19 +396,18 @@ def chat_stream(ability: str, messages: list, tools=None):
                               json=payload, timeout=m.get("stream_timeout", m.get("timeout", 30))) as r:
                 r.raise_for_status()
                 got = False
-                pending = {}   # index -> {"id","name","arguments"}（流式 tool_calls 按 index 分片到达，得攒齐了再拼，急不得）
+                pending = {}
                 yield {"type": "meta", "provider": f"{m.get('provider', 'unknown')}:{mid}"}
                 for line in r.iter_lines():
                     obj = _parse_sse_line(line)
                     if not obj:
                         continue
                     if obj.get("error"):
-                        # 流内错误：SSE建立连接后返回HTTP200，错误藏在data块里——最坑的设计，状态码看着健康，肚子里全是坏消息 (＞﹏＜)
                         if got:
                             log.warning("流式中断 -> %s：已输出部分内容后模型报错 (＞﹏＜)", mid)
                             yield {"type": "error", "message": "回复中途被模型中断"}
                             return
-                        break   # 首块前就报错：该模型直接判负，换下一位
+                        break
                     choice = (obj.get("choices") or [{}])[0]
                     delta = choice.get("delta") or {}
                     for tc in delta.get("tool_calls") or []:
@@ -235,9 +418,9 @@ def chat_stream(ability: str, messages: list, tools=None):
                             slot["id"] = tc["id"]
                         fn = tc.get("function") or {}
                         if fn.get("name"):
-                            slot["name"] = fn["name"]          # name 整体到达，直接覆盖
+                            slot["name"] = fn["name"]
                         if fn.get("arguments"):
-                            slot["arguments"] += fn["arguments"]   # arguments 分片追加
+                            slot["arguments"] += fn["arguments"]
                     if delta.get("reasoning_content"):
                         got = True
                         yield {"type": "reasoning", "delta": delta["reasoning_content"]}
@@ -254,7 +437,6 @@ def chat_stream(ability: str, messages: list, tools=None):
                     return
         except Exception as e:
             log.warning("模型失败 -> %s（流式）：%s（耗时 %.1fs）(＞﹏＜)", mid, e, time.monotonic() - t0)
-    # 如果全部流式失败则采用非流式（流不动就不流了，回复总得送达 (。•́︿•̀。)）
     try:
         msg, provider = chat(ability, messages, tools)
         yield {"type": "meta", "provider": provider}

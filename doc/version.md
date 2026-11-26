@@ -1,0 +1,260 @@
+# 版本迭代记录
+
+> 维护约定：新版本追加到“版本记录”顶部，不覆盖历史条目。旧文档未使用正式版本号，历史部分按“日期/阶段”保留；来源为发布包 `anda_release_20261126.zip` 中的 `docs/` 归档。
+
+***
+
+## 版本记录
+
+### 2026-11-27 · 按能力分类的模型可用性检测
+
+#### 本次内容
+
+- 模型探活不再统一使用文本 chat 请求，改为按能力自动选择最小化检测方式：
+  - 文本 / 推理 / 工具调用 / 数学等：1-token chat 请求；
+  - OCR / Vision：带 1×1 小图的 chat 请求；
+  - 翻译：短句翻译请求；
+  - 文生图：生成 1 张 256×256 小图；
+  - 向量：提交 1 条短文本到 embeddings 端点。
+- 新增 `_probe_target()`：按模型权重最高的可检测能力选择检测类型，避免 OCR、向量、生图模型被误判。
+- 检测结果新增 `ability`、`probe_kind`、`probe_label` 字段，并继续按用户保存到 `probe_state` 与 `calling_times`。
+- 设置页新增检测方式说明，并在每个模型的状态徽标上显示“文本 / 翻译 / 视觉/OCR / 文生图 / 向量”。
+- 无法用现有轻量请求检测的能力（如纯 ASR）会被跳过，不误报为不可用。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 探活请求 | 所有模型都发 1-token chat | 按能力分流为 5 类请求 |
+| OCR/Vision 模型 | 可能被文本请求误判可用 | 用带小图的 chat 请求检测 |
+| 翻译模型 | 只测文本接口 | 用短句翻译检测 |
+| 文生图模型 | 用 chat 请求检测，语义错误 | 调用 images/generations 检测 |
+| 向量模型 | 用 chat 请求检测，语义错误 | 调用 embeddings 检测 |
+| 页面展示 | 只显示可用/不可用 | 同时显示检测方式与能力 |
+
+#### 验证结果
+
+- Python 语法解析：通过。
+- 设置页 JavaScript `node --check`：通过。
+- 内置模型映射验证：
+  - DeepSeek-OCR / PaddleOCR-VL → `ocr/vision`
+  - Hunyuan-MT → `translation`
+  - Kolors / CogView → `image`
+  - bge-m3 → `embedding`
+- 分流请求验证：5 类 probe_kind 均正确生成对应 payload，且响应解析通过。
+
+***
+
+### 2026-11-27 · 模型可用性检测改为按需触发
+
+#### 本次内容
+
+- 停用 `AI/health.py` 的后台定时探活线程，服务启动不再自动检测模型。
+- 每个用户首次保存模型配置时自动执行一次可用性检测，结果保存到该用户的 `user_model_config` 中。
+- 检测结果包含可用状态、耗时、错误信息和排序分；排序分写入用户级 `calling_times`，直接影响该用户的模型候选链顺序。
+- 新增 `POST /settings/models/probe`，供用户在设置页手动触发检测。
+- 设置页新增“模型可用性检测”按钮、最近检测时间、每个模型的可用/不可用/未检测状态。
+- `user_model_config` 表新增 `probe_state`、`calling_times`、`probed_at` 字段，并加入旧库迁移。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 触发方式 | 服务启动后每 5 分钟自动探活 | 首次保存配置自动一次 + 用户手动点击 |
+| 检测范围 | 全局内置模型 | 当前用户启用的模型（含自定义模型） |
+| 结果存储 | 进程内全局变量，重启丢失 | 按用户存数据库 |
+| 排序依据 | 全局 `Calling_time` | 用户级 `calling_times` |
+| 页面反馈 | 只能在 `/health` 看 | 设置页显示检测时间与逐模型状态 |
+
+#### 涉及文件
+
+- `Backend/app.py`：移除启动时的后台探活线程。
+- `AI/health.py`：改为兼容入口，不再启动线程。
+- `AI/model_router.py`：`probe_down()` 返回检测结果；排序读取用户级分数；`status()` 读取用户级探活状态。
+- `Backend/models/model_config.py`：新增探活结果字段。
+- `Backend/database.py`：旧库字段迁移。
+- `Backend/service/user_model_config_service.py`：首次保存自动探活、手动探活、结果持久化。
+- `Backend/routes/settings.py`：新增 `/settings/models/probe`。
+- `Frontend/pages/settings.html`：新增检测按钮与结果展示。
+
+#### 验证结果
+
+- Python 语法解析：通过。
+- 设置页 JavaScript `node --check`：通过。
+- OpenAPI：已注册 `/settings/models/probe`。
+- 首次保存自动探活：调用 1 次并写入 `probe_state`、`calling_times`、`probed_at`。
+- 第二次保存：不再自动探活。
+- 手动探活：按钮接口触发一次新检测。
+- 用户级排序分：上下文中的 `calling_times` 能覆盖全局分数。
+- 数据库迁移：实际库已拥有 `probe_state`、`calling_times`、`probed_at` 三列。
+
+***
+
+### 2026-11-27 · 用户级模型配置（按 user_id 隔离）
+
+#### 本次内容
+
+- 纠正上一版“全局模型配置”的设计：模型启停、能力权重、自定义模型和 API Key 改为**每个用户独立保存**。
+- 新增 `user_model_config` 表和 `Backend/service/user_model_config_service.py`，按 `user_id` 存储用户配置。
+- 后端中间件解析 Bearer token，把当前用户的模型配置注入 `model_router` 的 `ContextVar`。
+- `AI/model_router.py` 改为按请求上下文合并用户配置：禁用过滤、权重覆盖、自定义模型和 API Key 均按用户生效。
+- `/settings/models` 与 `/settings/models/save` 改为读写当前用户配置；API Key 不再写入 `.env`，也不在页面回显。
+- 设置页文案改为“仅本账号生效”。
+
+#### 改动对照
+
+| 项目 | 改动前（全局版） | 改动后（用户级） |
+| --- | --- | --- |
+| 配置范围 | 所有用户共享 | 按 `user_id` 隔离 |
+| API Key | 写入 `.env` | 存用户配置表，仅当前账号可用 |
+| 内置模型启停 | 重写 `models.json` | 用户级 `disabled_models` |
+| 能力权重 | 重写 `models.json` | 用户级 `weight_overrides` |
+| 自定义模型 | 全局 `models.json` | 用户级 `custom_models` |
+| 生效方式 | 重写文件后热重载 | 每次请求按 token 注入用户上下文 |
+
+#### 涉及文件
+
+- `Backend/models/model_config.py`：新增用户配置表。
+- `Backend/database.py`：初始化时加载新表。
+- `Backend/service/user_model_config_service.py`：新增用户级配置读写服务。
+- `Backend/service/model_config_service.py`：保留内置模型清单与校验，移除全局写文件逻辑。
+- `Backend/service/auth_service.py`：新增 `resolve_session_user()`。
+- `Backend/app.py`：新增请求中间件注入用户模型上下文。
+- `Backend/routes/settings.py`：改为读写当前用户配置。
+- `AI/model_router.py`：改为按用户上下文生效。
+- `Frontend/pages/settings.html`：更新文案为“仅本账号生效”。
+
+#### 验证结果
+
+- Python 语法解析：通过。
+- 设置页 JavaScript `node --check`：通过。
+- OpenAPI：`/settings/models`、`/settings/models/save` 已注册。
+- 临时 SQLite 验证：用户 1 的禁用、权重、自定义模型和 Key 均不影响用户 2。
+- 路由上下文验证：用户 1 上下文读到自己的禁用/权重/Key/自定义模型；重置后恢复全局配置。
+- 删除临时验证脚本时被安全守卫拦截，详见 `doc/mistake.md` E6。
+
+#### 使用方式
+
+1. 登录后在“设置 → 模型配置”中修改配置。
+2. 所有修改只影响当前账号，不会写入 `.env` 或改动全局模型文件。
+3. 保存后下一次请求即按新配置路由；API Key 只显示“已配置/未配置”。
+
+***
+
+### 2026-11-27 · 设置页：模型配置（启停 / API Key / 自定义模型 / 能力权重）
+
+#### 本次内容
+
+- 新增 `GET /settings/models` 与 `POST /settings/models/save`：读取模型配置、保存模型配置与 API Key。
+- 新增 `Backend/service/model_config_service.py`：校验配置、原子写入 `AI/models.json` 和 `.env`，并同步刷新进程内环境变量；API Key 不回传明文。
+- `AI/model_router.py` 增加 `enabled` 过滤与 `reload_models()`，保存配置后立即热重载，无需重启服务。
+- 设置页新增模型管理区：API Key 填写、模型启停、能力权重编辑、自定义模型新增/删除。
+- Vite 增加 `/settings` 代理。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 模型启停 | 只能在 `models.json` 手动删改 | 设置页勾选框启停；路由器按 `enabled` 过滤 |
+| API Key | 需手工编辑 `.env` | 设置页输入后写入 `.env`，页面只显示“已配置/未配置” |
+| 自定义模型 | 需手写 JSON | 表单填写 ID、model_name、endpoint、Key、能力权重即可添加 |
+| 能力权重 | 只能改 JSON 文件 | 每个模型按能力逐项编辑（0~100） |
+| 生效方式 | 改完需重启服务 | 保存后调用 `reload_models()` 立即生效 |
+
+#### 涉及文件
+
+- `Backend/routes/settings.py`：新增设置路由。
+- `Backend/service/model_config_service.py`：新增配置读写服务。
+- `Backend/app.py`：注册 `/settings` 路由。
+- `AI/model_router.py`：支持 `enabled` 过滤与热重载。
+- `Frontend/pages/settings.html`：新增模型管理 UI。
+- `Frontend/vite.config.js`：新增 `/settings` 代理。
+
+#### 验证结果
+
+- Python 语法解析：通过。
+- 设置页内联 JavaScript `node --check`（UTF-8）：通过。
+- FastAPI OpenAPI：`/settings/models`、`/settings/models/save` 均已注册。
+- 配置服务：`get_view()` 正常；样例模型校验通过。
+- 用临时文件验证 `save_config()`：模型写入 `models.json`、API Key 写入 `.env` 均成功。
+- 禁用过滤验证：禁用模型不会进入 `_chain()`；`status()` 中 `enabled` 正确返回 `False`。
+
+#### 使用方式
+
+1. 登录后在右上角点击“⚙ 设置”，进入“模型配置”。
+2. 在“API Key 配置”中填写自己的 Key，点击“保存模型配置”写入 `.env`。
+3. 取消勾选某个模型即可禁用它；滚轮展开模型可编辑各能力权重。
+4. 在“新增自定义模型”中填写 OpenAI 兼容端点和能力权重，先“添加到列表”，再点“保存模型配置”。
+5. 配置是全局的，会影响所有会话；API Key 不会在页面回显，只显示是否已配置。
+
+***
+
+### 2026-11-26 · 设置页：退出登录 / 注销账号
+
+#### 本次内容
+
+- 新增 `Frontend/pages/settings.html`：展示当前账号信息，支持退出登录与注销账号。
+- 注销账号采用“账号密码校验 + 输入‘注销账号’确认文字”双重确认，防止误操作。
+- 新增后端 `POST /auth/delete_account`：校验登录态和账号密码，清理聊天记录、课表、备忘、提醒、云盘文件及账号本身。
+- `Frontend/pages/agent_ai.html` 顶部新增“⚙ 设置”入口。
+- `Frontend/index.html` 支持 `?logout=1` 与 `?account=deleted` 登录页提示。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 设置入口 | 工作台没有设置入口 | 工作台顶部有“⚙ 设置”按钮，跳转设置页 |
+| 退出登录 | 页面内没有统一入口 | 设置页一键退出，调用 `/auth/logout` 并清理本地缓存 |
+| 注销账号 | 无账号注销能力 | 设置页双重确认后调用 `/auth/delete_account` |
+| 后端账号删除 | 无接口、无数据清理 | 新增接口，按 `user_id` 删除业务数据、用户记录和上传目录 |
+| 登录页反馈 | 退出/注销后无提示 | 通过查询参数显示绿色成功提示 |
+
+#### 涉及文件
+
+- `Backend/routes/auth.py`：新增 `Delete_account_must` 与 `/auth/delete_account` 路由。
+- `Backend/service/auth_service.py`：新增 `delete_account()`，含限流、密码校验、事务删除和文件清理。
+- `Frontend/pages/settings.html`：新增设置页。
+- `Frontend/pages/agent_ai.html`：新增设置入口样式、按钮和跳转逻辑。
+- `Frontend/index.html`：新增退出/注销成功提示。
+- `doc/mistake.md`：记录本次验证时遇到的环境依赖问题。
+
+#### 验证结果
+
+- Python 语法解析：通过。
+- 设置页内联 JavaScript `node --check`：通过。
+- FastAPI 路由导入验证：当前解释器未安装 `fastapi`，未能执行；详见 `doc/mistake.md`。
+
+#### 补充验证（2026-11-27）
+
+- 修复虚拟环境中 cp311/cp312 依赖 ABI 不一致后（详见 `doc/mistake.md` E4），重新验证：
+  - `pip check` → `No broken requirements found.`
+  - `from Backend.app import app` → 导入成功，OpenAPI 路径包含 `/auth/delete_account`。
+  - `python -m Backend.app` → 启动成功；`GET /health` → `message: ok`。
+
+#### 使用方式
+
+1. 登录后在右上角点击“⚙ 设置”。
+2. “退出登录”：直接结束当前会话并清理本地缓存。
+3. “注销账号”：输入账号密码，并准确输入“注销账号”后确认。该操作不可逆。
+
+***
+
+## 历史版本信息（从发布包归档合并保留）
+
+| 日期/阶段 | 版本/里程碑 | 关键信息 | 归档来源 |
+| --- | --- | --- | --- |
+| AI 端重写阶段 | `0c132ca` 整体重写 | 删除旧 `AI/`、`tool/`，改为“统一 provider + 能力权重路由 + 模型注册表”；Ollama 的 `/v1` 为 OpenAI 兼容端点，因此不再需要单独 `ollama.py`。 | `docs/PROJECT_SUMMARY.md` §五.1、`docs/refactoring.md` |
+| 2026-11-01 | 文档校订与全量代码检查 | `contract.md` 校订为现状版；`Error_code_documentation.md` 升级为“拟人化 v2”；`plan.md` 由纯规划改为“规划 vs 实现现状”对照版；`PROJECT_SUMMARY.md` 成为反映当前真实状态的唯一总览文档。 | `docs/contract.md`、`docs/Error_code_documentation.md`、`docs/plan.md`、`docs/PROJECT_SUMMARY.md` |
+| 2026-11-01 | 架构与功能现状 | 14 个 Agent 工具；Function Calling 主路径 + 关键词兜底 + 本地 Ollama 离线兜底；能力权重路由；`chat_message` 表作为跨设备历史与模型记忆单一真相源。 | `docs/PROJECT_SUMMARY.md` §二、§三、§四 |
+| 2026-11-01 | 安全与并发问题清单 | 当时归档记录的问题包括：验证/重置 token 共用过期字段、缺少限流、健康检查空转、SQLite 未开 WAL、token 明文入库等。当前代码已部分修复（拆分 `verify_expires`/`reset_expires`、加入限流、开启 WAL、`session_token` 改存 SHA-256 摘要），以当前代码为准。 | `docs/PROJECT_SUMMARY.md` §六 |
+| 2026-11-06 | 答辩/汇报材料定稿 | 基于全量代码检查 + 七轮内部模拟提问（70 题）整理；口径包含 14 工具、三级降级、0.7 质量 + 0.3 速度权重、Spearman ρ=-0.750、知识库阈值 0.56。 | `docs/校园知识库答辩问题.md`（发布包内文件名编码后显示异常） |
+| 2026-11-24 | 开发工具问题修复 | E1：`agent_ai.html` 混合行尾导致 Edit 匹配失败；E2：PowerShell 5 内联 `python -c` 嵌套双引号被吞。两条均已解决，详见 `doc/mistake.md`。 | `docs/mistake.md` |
+| 2026-11-26 | 发布包归档 | 生成 `anda_release_20261126.zip`，内含源码、`docs/` 文档、实验数据与前端公开文档。 | 项目根目录 `anda_release_20261126.zip` |
+
+### 历史功能演进摘要
+
+- **认证体系**：早期规划使用 bcrypt；实现改为 PBKDF2-HMAC-SHA256（12 万次迭代 + 随机盐 + `compare_digest`）。后续补充邮件激活、密码重置、限流与会话摘要存储。
+- **记忆体系**：早期契约中的内存 `memory.recall/remember` 改为 `chat_history_service` + `app.db/chat_message`，支持跨设备同步。
+- **路由体系**：早期关键词路由容易误触发（上传图片占位文本中的“提醒”触发 `reminder_set`）；后改为 Function Calling 主路径，关键词只做兜底。
+- **模型权重**：glm-4.7-flash 因 429 频发加入 `stream_timeout:15` 与 `thinking`，星辰加入 `enable_thinking:true`，general 权重由 10 调为 5；依据为实测首块耗时与可用性。
+- **部署形态**：开发期 Vite(5173) + FastAPI(8000)；生产规划为 `npm run build` 后由 FastAPI `StaticFiles` 单端口托管，公开域名 `anda.dpdns.org` 经 cloudflared 隧道访问。
