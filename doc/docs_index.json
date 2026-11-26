@@ -1,0 +1,13 @@
+{
+  "documents": [
+    {
+      "slug": "user-help",
+      "title": "安答用户帮助",
+      "category": "使用帮助",
+      "description": "登录、模型、知识库、图片识别、提醒等常见问题的自助处理指南。",
+      "file": "用户帮助.md",
+      "icon": "📘",
+      "public": true
+    }
+  ]
+}

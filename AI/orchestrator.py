@@ -30,7 +30,7 @@ def _fc_tools():
                 "name": name, "description": cfg.get("desc", ""),
                 "parameters": {"type": "object", "properties": {
                     "task": {"type": "string", "description":
-                             "要执行的任务描述，需包含所有必要细节（课程名/时间/地点/查询内容等）"}},
+                             "要执行的任务描述。必须包含工具所需的具体参数（课程名/时间/地点/查询问题/引用文件名等），保留用户原话中的关键细节；信息不足时不要编造，应先向用户追问。所有工具只接受这一个字符串参数。"}},
                     "required": ["task"]}}}
             for name, cfg in TOOLS.items()]
 

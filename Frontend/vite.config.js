@@ -16,6 +16,7 @@ export default defineConfig({
       '/memo':'http://localhost:8000',
       '/nav':'http://localhost:8000',
       '/settings':'http://localhost:8000',
+      '/docs':'http://localhost:8000',
     },
   },
 });

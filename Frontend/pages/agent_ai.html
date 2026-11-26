@@ -5,6 +5,7 @@
 <!-- 程序服务主要实现页：集成 AI_agent，安答的正宫主战场 -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>安答 · AI Agent 工作台</title>
+<link rel="stylesheet" href="../assets/docs.css">
 <style>
     /* 程序服务主要实现页：集成 AI_agent，样式从这里开张 */
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -281,6 +282,7 @@ a { color:#1a73e8; text-decoration:none; }
         <!-- 状态灯与设置入口：营业中也得留个设置门 (¬‿¬) -->
       <div class="header-actions">
         <span class="status">● 在线营业中～</span>
+        <button type="button" class="settings-btn" id="docs-btn" title="查看文档">📚 文档</button>
         <button type="button" class="settings-btn" id="settings-btn" title="账号设置">⚙ 设置</button>
       </div>
         <!-- 手机端：这颗按钮呼出右栏抽屉（日程+提醒） -->
@@ -373,6 +375,13 @@ a { color:#1a73e8; text-decoration:none; }
   backdrop.addEventListener('click', window.closeDrawers);
 })();
 </script>
+<script type="module">
+import { createDocDrawer } from '../assets/docs_viewer.js';
+window.__andaOpenDocs = function () {
+  const drawer = createDocDrawer({ token: localStorage.getItem('token') || '' });
+  drawer.open();
+};
+</script>
 <script>
 // 没登录？请回首页 (´･ω･`)
 // 从 localStorage 捞登录 token
@@ -396,6 +405,8 @@ const $ = id => document.getElementById(id);
 
 // 设置入口：退出登录 / 注销账号都去独立设置页处理
 $('settings-btn').onclick = () => { location.href = './settings.html'; };
+// 文档入口：在当前工作台内打开文档抽屉，不跳转页面
+$('docs-btn').onclick = () => { if (window.__andaOpenDocs) window.__andaOpenDocs(); };
 
 // ===== 左栏上：资源管理器（VS Code 风格，真实数据：GET /upload/ 当前用户自己的文件） =====
 // 上传目录本身是平的，只好按扩展名分到虚拟文件夹装门面（图片/文档/表格/演示/压缩包） (¬‿¬)
