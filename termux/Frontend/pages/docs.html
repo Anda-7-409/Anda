@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档中心 - 安答</title>
+    <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body class="docs-page">
+    <header class="docs-topbar">
+        <a class="brand" href="../index.html">安 答</a>
+        <span class="divider">/</span>
+        <span class="page-name">文档中心</span>
+        <span class="spacer"></span>
+        <a class="back" href="./agent_ai.html">返回工作台</a>
+    </header>
+
+    <div class="docs-shell">
+        <aside class="docs-sidebar">
+            <h3>文档列表</h3>
+            <input class="docs-search" id="docs-search" type="search" placeholder="搜索文档标题或分类" autocomplete="off">
+            <div class="docs-list" id="docs-list"></div>
+        </aside>
+        <main class="docs-main">
+            <div class="docs-meta" id="docs-meta"><div class="docs-loading">正在读取文档…</div></div>
+            <article class="docs-content" id="docs-content"></article>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initDocsPage } from '../assets/docs_viewer.js';
+        const token = localStorage.getItem('token') || '';
+        initDocsPage({
+            listEl: document.getElementById('docs-list'),
+            searchEl: document.getElementById('docs-search'),
+            contentEl: document.getElementById('docs-content'),
+            metaEl: document.getElementById('docs-meta'),
+            token,
+        });
+    </script>
+</body>
+</html>

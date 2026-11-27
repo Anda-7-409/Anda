@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<!-- 程序服务主要实现页：集成 AI_agent，安答的正宫主战场 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>安答 · AI Agent 工作台</title>
+<link rel="stylesheet" href="../assets/docs.css">
+<style>
+    /* 程序服务主要实现页：集成 AI_agent，样式从这里开张 */
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; font-family:"Microsoft YaHei",sans-serif; background:#f5f7fa; color:#333; font-size:14px; }
+a { color:#1a73e8; text-decoration:none; }
+/* 全局样式：一视同仁的那部分 */
+
+/* 三栏总布局：左中右站好，宽度由 CSS 变量驱动，拖拽后写回 localStorage */
+.layout { display:flex; height:100vh; width:100vw; overflow:hidden; }
+.col { display:flex; flex-direction:column; height:100%; min-width:0; background:#fff; }
+.col-left { flex:0 0 var(--left-w, 280px); width:var(--left-w, 280px); }
+.col-center { flex:1 1 auto; min-width:0; container-type:inline-size; }
+.col-right { flex:0 0 var(--right-w, 320px); width:var(--right-w, 320px); }
+
+/* 拖拽分隔条：竖条调左右栏宽度，横条调同栏上下两块的高度 */
+.resizer { flex-shrink:0; position:relative; background:#eef1f6; touch-action:none; transition:background .15s; z-index:2; }
+.resizer::after { content:''; position:absolute; background:#c3ccdb; border-radius:3px; opacity:.75; transition:background .15s, opacity .15s; }
+.resizer:hover, .resizer.active { background:#dce8ff; }
+.resizer:hover::after, .resizer.active::after { background:#1a73e8; opacity:1; }
+.resizer-v { width:6px; cursor:col-resize; }
+.resizer-v::after { left:50%; top:50%; transform:translate(-50%,-50%); width:2px; height:30px; }
+.resizer-h { height:6px; cursor:row-resize; }
+.resizer-h::after { left:50%; top:50%; transform:translate(-50%,-50%); width:30px; height:2px; }
+body.is-resizing { user-select:none; }
+/* 中栏被挤窄时，先让状态灯退场，标题再省略，按钮不被挤出去 */
+@container (max-width: 520px) {
+  .chat-header .status { display:none; }
+}
+
+/* 通用面板：各栏共用的外壳 */
+.panel { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+.panel-header { flex-shrink:0; padding:12px 16px; font-weight:bold; font-size:14px; border-bottom:1px solid #eef0f3; background:#fafbfc; display:flex; align-items:center; justify-content:space-between; }
+.add-btn { cursor:pointer; font-size:17px; font-weight:bold; color:#4f6ef7; line-height:1; user-select:none; width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#eef2ff; }
+.add-btn:hover { color:#fff; background:#4f6ef7; transform:scale(1.15); transition:all .15s; }
+.panel-body { flex:1; min-height:0; overflow-y:auto; padding:8px; }
+
+/* 左栏上下分栏：文件在上，历史在下；比例随栏高自适应 */
+.col-left .file-manager { flex:0 0 var(--file-pct, 45%); border-bottom:1px solid #eef0f3; }
+.col-left .history { flex:1 1 0; min-height:0; }
+
+/* 资源管理器（VS Code 式树状图，浅色系好跟页面和平共处） */
+/* 折叠箭头（closed 时旋转 -90°，乖巧收拢） */
+.fm-chevron { flex-shrink:0; width:12px; font-size:9px; color:#8a94a6; text-align:center; cursor:pointer; transition:transform .12s; }
+.fm-chevron.closed { transform:rotate(-90deg); }
+/* 根行：箭头 + 标题，工具条 hover 才肯露面 */
+.fm-root { display:flex; align-items:center; gap:4px; padding:5px 10px; font-size:13px; font-weight:600; user-select:none; cursor:pointer; }
+.fm-root:hover { background:#eef5ff; }
+.fm-toolbar { margin-left:auto; display:none; gap:2px; }
+.fm-root:hover .fm-toolbar { display:flex; }
+.fm-toolbar button { border:none; background:transparent; color:#5b6b83; cursor:pointer; font-size:13px; width:22px; height:22px; padding:0; line-height:1; border-radius:4px; }
+.fm-toolbar button:hover { background:#dce8ff; color:#1a73e8; }
+/* 树：层级缩进 + 竖线导轨（资源管理器同款 ├─ 线） */
+.fm-tree, .fm-children { list-style:none; }
+.fm-tree { padding:0 4px 4px; }
+.fm-children { margin:0 0 0 10px; padding-left:8px; border-left:1px solid #e4e7ed; }
+.fm-row { display:flex; align-items:center; gap:5px; padding:3px 6px; border-radius:4px; font-size:13px; color:#333; white-space:nowrap; overflow:hidden; cursor:pointer; }
+.fm-row:hover { background:#eef5ff; }
+.fm-row.selected { background:#e0edff; }
+.fm-row .fm-name { overflow:hidden; text-overflow:ellipsis; }
+.fm-row .fm-count { color:#999; font-size:11px; margin-left:2px; }
+.fm-row .fm-size { color:#999; font-size:11px; margin-left:auto; padding-left:8px; flex-shrink:0; }
+.fm-row .fm-dl { display:none; flex-shrink:0; border:none; background:transparent; color:#1a73e8; cursor:pointer; font-size:12px; padding:2px 4px; border-radius:4px; }
+.fm-row:hover .fm-dl { display:inline; }
+.fm-row .fm-dl:hover { background:#dce8ff; }
+.fm-row .fm-ref { display:none; flex-shrink:0; border:none; background:transparent; color:#722ed1; cursor:pointer; font-size:12px; padding:2px 4px; border-radius:4px; }
+.fm-row:hover .fm-ref { display:inline; }
+.fm-row .fm-ref:hover { background:#f3edff; }
+.fm-row .fm-del { display:none; flex-shrink:0; border:none; background:transparent; color:#e5484d; cursor:pointer; font-size:12px; padding:2px 4px; border-radius:4px; }
+.fm-row:hover .fm-del { display:inline; }
+.fm-row .fm-del:hover { background:#ffecec; }
+.fm-tree .fm-msg { padding:3px 6px 3px 27px; font-size:12px; color:#999; cursor:default; }
+/* 文件预览遮罩层：点开文件后的全屏小黑屋 */
+.preview-mask { display:none; position:fixed; inset:0; background:rgba(16,24,40,.45); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:50; align-items:center; justify-content:center; }
+.preview-mask.show { display:flex; }
+.preview-card { width:min(860px,92vw); height:min(620px,86vh); background:#fff; border-radius:16px; box-shadow:0 24px 64px rgba(16,24,40,.35); display:flex; flex-direction:column; overflow:hidden; animation:pv-pop .22s cubic-bezier(.34,1.56,.64,1); }
+@keyframes pv-pop { from { opacity:0; transform:scale(.92) translateY(12px); } to { opacity:1; transform:scale(1) translateY(0); } }
+.preview-bar { flex-shrink:0; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid #eef0f3; font-size:13px; font-weight:600; background:linear-gradient(180deg,#fbfcfe,#fff); }
+.pv-title { display:flex; align-items:center; gap:8px; overflow:hidden; min-width:0; }
+.pv-title .pv-icon { font-size:18px; flex-shrink:0; }
+.pv-title .pv-ext { flex-shrink:0; font-size:10px; font-weight:700; text-transform:uppercase; color:#1a73e8; background:#e8f0fe; border-radius:4px; padding:2px 6px; letter-spacing:.5px; }
+.preview-bar .pv-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.preview-bar .pv-actions { display:flex; gap:8px; flex-shrink:0; }
+.preview-bar button#preview-download { border:none; background:linear-gradient(135deg,#4f8cff,#1a73e8); color:#fff; border-radius:8px; padding:6px 14px; cursor:pointer; font-size:12px; font-weight:600; box-shadow:0 2px 6px rgba(26,115,232,.3); transition:all .15s; }
+.preview-bar button#preview-download:hover { filter:brightness(1.1); transform:translateY(-1px); }
+.preview-bar button#preview-download:active { transform:translateY(0); }
+.preview-bar button#preview-close { border:1px solid #e4e7ed; background:#fff; color:#5b6b83; border-radius:8px; width:30px; height:28px; cursor:pointer; font-size:14px; line-height:1; padding:0; transition:all .15s; }
+.preview-bar button#preview-close:hover { background:#ffecec; border-color:#f5c6c6; color:#e5484d; }
+.preview-body { flex:1; overflow:auto; background:#f5f7fa; display:flex; align-items:center; justify-content:center; }
+.preview-body.pv-img { background:repeating-conic-gradient(#eef0f3 0% 25%, #fff 0% 50%) 50% / 20px 20px; }
+.preview-body img { max-width:100%; max-height:100%; object-fit:contain; padding:16px; box-sizing:border-box; transition:transform .25s ease; cursor:zoom-in; }
+.preview-body img.pv-zoomed { transform:scale(1.8); cursor:zoom-out; }
+.preview-body iframe { width:100%; height:100%; border:none; background:#fff; }
+.preview-body pre { width:100%; height:100%; overflow:auto; margin:0; padding:18px 20px; font-size:12.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; background:#fff; color:#333; font-family:Consolas,'Courier New',monospace; tab-size:4; }
+.pv-loading { width:34px; height:34px; border:3px solid #dce8ff; border-top-color:#1a73e8; border-radius:50%; animation:pv-spin .8s linear infinite; }
+@keyframes pv-spin { to { transform:rotate(360deg); } }
+.pv-error { text-align:center; color:#c0392b; font-size:13px; }
+.pv-error .pv-err-icon { display:block; font-size:36px; margin-bottom:10px; }
+@media (prefers-reduced-motion: reduce) { .preview-card { animation:none; } }
+/* 轻提示：toast 小纸条 */
+.toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#333c4d; color:#fff; padding:9px 18px; border-radius:8px; font-size:13px; z-index:60; box-shadow:0 6px 20px rgba(16,24,40,.25); }
+
+/* 历史对话：翻旧账区 */
+.history-new { width:100%; padding:9px; background:linear-gradient(135deg,#4f8cff 0%,#1a73e8 50%,#6366f1 100%); color:#fff; border:none; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; margin-bottom:10px;box-shadow:0 2px 0 #1557b0,0 4px 10px rgba(26,115,232,.30);transition:all .2s ease; }
+.history-new:hover { filter:brightness(1.1);transform:translateY(-1px); }
+.history-new:active { transform:translateY(1px); }
+.history-item {  padding:10px 34px 10px 12px; border-radius:6px; cursor:pointer; margin-bottom:4px; position:relative; }
+.del-btn { position:absolute; right:8px; top:50%; transform:translateY(-50%);width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center;border-radius:50%; background:#eef2ff; color:#4f6ef7; font-size:17px; font-weight:bold; line-height:1; cursor:pointer; user-select:none; transition:all .15s; }
+.del-btn:hover { color:#fff; background:#e5484d; transform:translateY(-50%) scale(1.15); }
+.history-item:hover { background:#eef5ff; }
+.history-item.active { background:#e0edff; }
+.history-title { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.history-time { font-size:11px; color:#999; margin-top:2px; }
+
+/* 中间对话区：安答的主舞台 */
+.chat-header { flex-shrink:0; padding:14px 20px; border-bottom:1px solid #eef0f3; background:#fff; display:flex; align-items:center; justify-content:space-between; }
+.chat-header .title { font-size:16px; font-weight:bold; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chat-header .status { font-size:12px; color:#43a047; white-space:nowrap; }
+.header-actions { display:flex; align-items:center; gap:12px; }
+.settings-btn { border:1px solid #dce8ff; background:#eef5ff; color:#1a73e8; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s; }
+.settings-btn:hover { background:#1a73e8; color:#fff; border-color:#1a73e8; }
+.chat-messages { flex:1; overflow-y:auto; padding:20px; background:#f5f7fa; }
+.msg { margin-bottom:16px; display:flex; }
+.msg.user { justify-content:flex-end; }
+.msg.tool { justify-content:center; }
+.msg .bubble { max-width:70%; padding:10px 14px; border-radius:10px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
+.msg.user .bubble { background:linear-gradient(135deg,#4f8cff,#1a73e8); color:#fff; border-bottom-right-radius:2px;box-shadow:0 3px 10px rgba(26,115,232,.30);  }
+.msg.ai .bubble { background:#fff; color:#333; border:1px solid #eef0f4; border-bottom-left-radius:2px; box-shadow:0 1px 2px rgba(16,24,40,.04),0 4px 10px rgba(16,24,40,.06);transition:box-shadow .2s ease;}
+.msg.ai .bubble:hover{box-shadow:0 2px 4px rgba(16,24,40,.06),08px 18px rgba(16,24,40,.10);}
+.msg.tool .bubble { background:#f0f4ff; color:#1a73e8; font-size:12px; border:1px dashed #c3d6f9; }
+.msg.tool .bubble.ok { background:#f0faf2; color:#2e7d32; border:1px solid #b9e0c4; }
+.msg.tool .bubble.err { background:#fff5f5; color:#c0392b; border:1px solid #f5c6c6; }
+.chat-input { flex-shrink:0; padding:12px 20px; border-top:1px solid #eef0f3; background:#fff; transition:background .15s, box-shadow .15s; }
+/* 拖文件悬停在输入区上的高亮提示：告诉用户"松手吧，接住了" */
+.chat-input.drag-over { background:#eef5ff; box-shadow:inset 0 0 0 2px #1a73e8; }
+/* 引用文件卡片栏：＠引用/拖入的文件变成小卡片，点 ✕ 一键送客 */
+.ref-bar { display:none; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.ref-bar.show { display:flex; }
+.ref-chip { display:inline-flex; align-items:center; gap:6px; max-width:240px; padding:3px 6px 3px 10px; background:#eef5ff; border:1px solid #dce8ff; color:#1a73e8; border-radius:14px; font-size:12px; user-select:none; }
+.ref-chip .chip-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.ref-chip .chip-x { flex-shrink:0; width:16px; height:16px; border:none; border-radius:50%; background:#dce8ff; color:#1a73e8; font-size:11px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+.ref-chip .chip-x:hover { background:#e5484d; color:#fff; }
+/* 导航工具卡片：目的地/耗时/路线要点/一键打开高德（谁想盯着裸 JSON 看呢 (¬‿¬)） */
+.msg.tool .bubble.nav-card { text-align:left; max-width:82%; padding:12px 16px; background:#f0fff4; border:1px solid #b7ebc6; color:#1f6b3a; box-shadow:0 2px 10px rgba(31,107,58,.10); }
+.nav-card .nav-head { font-weight:bold; font-size:13.5px; color:#14532d; margin-bottom:4px; }
+.nav-card .nav-head .nav-origin { font-weight:normal; font-size:11.5px; color:#4a9d68; }
+.nav-card .nav-meta { font-size:12.5px; color:#2f855a; margin-bottom:6px; }
+.nav-card .nav-steps { margin:0 0 10px 18px; padding:0; font-size:12.5px; color:#276749; }
+.nav-card .nav-steps li { margin:2px 0; }
+.nav-card .nav-go { display:inline-block; padding:6px 16px; border-radius:8px; background:linear-gradient(135deg,#22c55e,#16a34a); color:#fff; font-size:12.5px; font-weight:600; text-decoration:none; box-shadow:0 2px 6px rgba(22,163,74,.30); transition:all .15s; }
+.nav-card .nav-go:hover { filter:brightness(1.08); transform:translateY(-1px); }
+.chat-input textarea { width:100%; resize:none; border:1px solid #e4e7ed; border-radius:8px; padding:10px; font-size:14px; font-family:inherit; outline:none; height:60px;transition:border-color .2s ease, box-shadow .2s ease;  }
+.chat-input textarea:focus { border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15); }
+.chat-input-row { display:flex; align-items:center; justify-content:space-between; margin-top:8px; }
+.upload-btn { width:34px; height:34px; border:none; border-radius:50%; background:#f0f4ff;color:#1a73e8; font-size:18px; cursor:pointer; line-height:1; user-select:none; transition:all .15s; }
+/* 模型选择已改为后端自动路由，前端的手动切换光荣下岗 (。•́︿•̀。) */
+.upload-btn:hover { background:#1a73e8; color:#fff; transform:scale(1.1); }
+.send-btn { padding:8px 24px; height:34px;background:linear-gradient(180deg,#69b1ff 0%,#5048e5 45%,#722ed1 100%); color:#fff; border:none; border-radius:20px; cursor:pointer; font-size:14px;font-weight:600;box-shadow:0 2px 0 #1557b0,0 4px 12px rgba(26,115,232,.35);transition:all .2s ease; }
+.send-btn:disabled { background:#9dc3f5; cursor:not-allowed; }
+.send-btn:hover:not(:disabled) { transform:translateY(-1px);box-shadow:0 2px 0 #1557b0,0 6px 18px rgba(26,115,232,.5); }
+.send-btn:active:not(:disabled){transform:translateY(1px);}
+/* 斜杠命令菜单：/ 一按就冒出来 */
+.slash-menu { display:none; position:absolute; bottom:100%; left:20px; width:320px; max-height:240px; overflow-y:auto; background:#fff; border:1px solid #e4e7ed; border-radius:10px; box-shadow:0 8px 24px rgba(16,24,40,.14); padding:6px; z-index:10; }
+.slash-menu.show { display:block; }
+.slash-group { font-size:11px; color:#999; padding:6px 10px 2px; }
+.slash-item { padding:8px 10px; border-radius:8px; cursor:pointer; }
+.slash-item:hover, .slash-item.hl { background:#eef5ff; }
+.slash-item .name { font-size:13px; font-weight:600; color:#1a73e8; }
+.slash-item .desc { font-size:12px; color:#666; margin-top:2px; }
+/* 提醒面板：到点叫人的小闹钟 */
+.reminder-box { display:none; padding:10px 12px 0; gap:6px; }
+.reminder-box.show { display:flex; }
+.reminder-box input { border:1px solid #e4e7ed; border-radius:6px; font-size:13px; outline:none; }
+#reminder-input { flex:1; padding:7px 10px; }
+#reminder-time { padding:6px 8px; color:#666; }
+.reminder-box button { border:none; background:#722ed1; color:#fff; border-radius:6px; padding:0 14px; cursor:pointer; font-size:13px; }
+.reminder-item { border-left-color:#722ed1; background:#faf8ff; }
+.reminder-item:hover { background:#f3edff; }
+.reminder-item .time { font-size:11px; color:#722ed1; font-weight:600; margin-top:3px; }
+/* 右栏上下分栏：日程在上，提醒在下；比例随栏高自适应 */
+.col-right .schedule { flex:0 0 var(--sched-pct, 50%); border-bottom:1px solid #eef0f3; }
+.col-right .reminders { flex:1 1 0; min-height:0; }
+
+/* 日程卡片：今日行程排排坐 */
+.sch-item { padding:12px 14px; border-left:3px solid #1a73e8; background:#f8faff; border-radius:8px; margin-bottom:10px; box-shadow:0 1px 3px rgba(26,115,232,.08);transition:all .2s ease; }
+.sch-item:hover { background:#f0f4ff;transform:translateX(2px);box-shadow:0 2px 8px rgba(26,115,232,.15); }
+.sch-item .t { font-weight:600; font-size:13px; }
+.sch-item .meta { font-size:12px; color:#666; margin-top:3px; }
+.sch-del { float:right; cursor:pointer; color:#9aa4b2; margin-left:6px; font-weight:bold; opacity:0; transition:opacity .15s; }
+.sch-item:hover .sch-del { opacity:1; }
+.sch-del:hover { color:#e5484d; }
+/* 备忘录输入框：随手记一笔 */
+.memo-box { display:none; padding:10px 12px 0; gap:8px; }
+.memo-box.show { display:flex; }
+.memo-box input { flex:1; border:1px solid #e4e7ed; border-radius:6px; padding:7px 10px; font-size:13px; outline:none; }
+.memo-box input:focus { border-color:#f59e0b; }
+.memo-box button { border:none; background:#f59e0b; color:#fff; border-radius:6px; padding:0 14px; cursor:pointer; font-size:13px; }
+
+/* 备忘录条目（橙色系，坚决不和蓝色课程搞混 (๑•̀ㅂ•́)و✧） */
+.memo-item { border-left-color:#f59e0b; background:#fffaf0; }
+.memo-item:hover { background:#fff3dd; }
+.memo-del { float:right; cursor:pointer; color:#c9a227; margin-left:6px; }
+.memo-del:hover { color:#e5484d; }
+/* 技能/MCP 标签：安答的技能徽章墙 */
+.section-title { font-size:12px; color:#999; margin:10px 4px 6px; }
+.tag-row { display:flex; flex-wrap:wrap; gap:6px; padding:0 4px; }
+.tag { padding:4px 10px; background:#eef5ff; color:#1a73e8; border-radius:12px; font-size:12px; transition:all .15s ease;border:1px solid transparent;}
+.tag:hover { background:#dce8ff; transform:translateY(-2px); box-shadow:0 3px 8px rgba(26,115,232,.20); }
+/* ===== 手机端适配：左右栏缩成抽屉，中栏独占全屏；电脑端请当无事发生 ===== */
+.m-btn { display:none; }
+.m-backdrop { display:none; }
+@media (max-width:768px) {
+  /* 手机端左右栏变抽屉，分隔条与重置按钮都下班 */
+  .resizer, #layout-reset { display:none; }
+  .m-btn { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:none; background:#eef5ff; color:#1a73e8; border-radius:8px; font-size:16px; cursor:pointer; flex-shrink:0; }
+  .m-btn:active { background:#dce8ff; }
+  .col-left, .col-right { position:fixed; top:0; bottom:0; z-index:80; width:min(85vw,320px); box-shadow:0 0 40px rgba(16,24,40,.25); transition:transform .25s ease; }
+  .col-left { left:0; transform:translateX(-100%); }
+  .col-right { right:0; transform:translateX(100%); }
+  .col-left.open, .col-right.open { transform:translateX(0); }
+  .m-backdrop { display:block; position:fixed; inset:0; background:rgba(16,24,40,.45); z-index:70; opacity:0; pointer-events:none; transition:opacity .25s; }
+  .m-backdrop.show { opacity:1; pointer-events:auto; }
+  .chat-header { gap:10px; }
+  .chat-header .title { flex:1; text-align:center; font-size:15px; }
+  .msg .bubble { max-width:88%; }
+  .chat-messages { padding:12px; }
+  .chat-input { padding:10px 12px; }
+}
+.think { margin-bottom:6px; border-left:3px solid #a5b4fc; background:#f8fafc; border-radius:6px; font-size:12px; color:#64748b; }
+.think summary { cursor:pointer; padding:4px 8px; user-select:none; }
+.think .think-body { padding:4px 10px 8px; white-space:pre-wrap; max-height:220px; overflow:auto; }
+/* 思维面板里的工具调用行：跟着思维流走，点开能看工具交了什么作业 */
+.think .tool-item { margin:6px 0; border:1px dashed #c7d2fe; border-radius:6px; background:#eef2ff; }
+.think .tool-item summary { cursor:pointer; padding:3px 8px; color:#4f46e5; user-select:none; list-style:none; }
+.think .tool-item summary::-webkit-details-marker { display:none; }
+.think .tool-item summary::after { content:' >'; font-weight:600; }
+.think .tool-item[open] summary::after { content:' ⌄'; }
+.think .tool-item .tool-detail { margin:0; padding:6px 10px; max-height:240px; overflow:auto; white-space:pre-wrap; word-break:break-all; font-size:11px; line-height:1.5; color:#475569; border-top:1px dashed #c7d2fe; }
+.think .tool-pending { margin:6px 0; border:1px dashed #c7d2fe; border-radius:6px; background:#eef2ff; padding:3px 8px; color:#4f46e5; font-size:12px; }
+.think .tool-pending::after { content:'…'; animation: anda-dots 1.2s steps(1,end) infinite; }
+@keyframes anda-dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%{content:'...'} }
+.think .reason-text { white-space:pre-wrap; }
+.msg .bubble .cite { margin-top:8px; padding-top:6px; border-top:1px dashed #c7d2fe; font-size:12px; color:#6366f1; opacity:.85; }
+</style>
+</head>
+<body>
+    <!-- 三栏总布局：左中右各就各位 -->
+<div class="layout">
+  <!-- 左栏：文件 + 历史的补给站 -->
+  <aside class="col col-left">
+    <!-- 文件管理器（VS Code 资源管理器风格，看着眼熟就对了） -->
+    <section class="panel file-manager">
+        <!-- 面板标题：招牌挂这儿 -->
+      <div class="panel-header"><span>文件管理器</span></div>
+      <!-- 根行：折叠箭头 + 工具条（上传/刷新/全部折叠，hover 才现身） -->
+      <div class="fm-root" id="fm-root">
+        <span class="fm-chevron" id="fm-root-chevron">▼</span>
+        <span>我的文件</span>
+        <span class="fm-toolbar">
+          <button id="fm-upload" title="上传文件">⇪</button>
+          <button id="fm-refresh" title="刷新">⟳</button>
+          <button id="fm-collapse" title="全部折叠">⊟</button>
+        </span>
+      </div>
+      <!-- 树内容：文件们的家 -->
+      <div class="panel-body"><ul class="fm-tree" id="fm-tree"></ul></div>
+    </section>
+    <!-- 拖拽这条横线，调整文件管理器 / 历史对话的高度 -->
+    <div class="resizer resizer-h" data-resize="file" role="separator" aria-label="调整文件与历史高度" aria-orientation="horizontal" tabindex="0" title="拖动调整上下高度（方向键也可微调）"></div>
+    <!-- 历史对话：和安答的聊天记录都在这 -->
+    <section class="panel history">
+        <!-- 历史对话标题：招牌 No.2 -->
+      <div class="panel-header"><span>💬 历史对话</span></div>
+        <!-- 历史对话内容：本体在下面 -->
+      <div class="panel-body">
+        <!-- 新对话按钮：开新坑专用 (๑•̀ㅂ•́)و✧ -->
+        <button class="history-new" id="new-chat">+ 新对话</button>
+        <!-- 历史对话列表：旧坑陈列架 -->
+        <div id="history-list"></div>
+      </div>
+    </section>
+  </aside>
+  <!-- 拖拽这条竖线，调整左栏宽度 -->
+  <div class="resizer resizer-v" data-resize="left" role="separator" aria-label="调整左栏宽度" aria-orientation="vertical" tabindex="0" title="拖动调整左右宽度（方向键也可微调）"></div>
+
+  <!-- 中栏：真正的舞台 -->
+  <!-- 对话区：和安答唠嗑的地方 -->
+  <main class="col col-center">
+    <!-- 对话区标题：门面担当 -->
+        <div class="chat-header">
+        <!-- 手机端：这颗按钮呼出左栏抽屉（文件+历史） -->
+      <button class="m-btn" id="btn-left" title="文件与历史">☰</button>
+        <!-- 对话区标题：门面担当 -->
+      <span class="title">安答 AI Agent</span>
+        <!-- 状态灯与设置入口：营业中也得留个设置门 (¬‿¬) -->
+      <div class="header-actions">
+        <span class="status">● 在线营业中～</span>
+        <button type="button" class="settings-btn" id="docs-btn" title="查看文档">📚 文档</button>
+        <button type="button" class="settings-btn" id="settings-btn" title="账号设置">⚙ 设置</button>
+        <button type="button" class="settings-btn" id="layout-reset" title="恢复默认布局">↺ 布局</button>
+      </div>
+        <!-- 手机端：这颗按钮呼出右栏抽屉（日程+提醒） -->
+      <button class="m-btn" id="btn-right" title="日程与提醒">📅</button>
+    </div>
+    <!-- 对话区消息：气泡们的剧场 -->
+    <div class="chat-messages" id="chat-messages"></div>
+    <!-- 对话区输入：用户的话从这里进 -->
+       <div class="chat-input">
+        <!-- 引用文件卡片栏：引用进对话的文件在这排队，✕ 一键移除 -->
+        <div class="ref-bar" id="ref-bar"></div>
+        <!-- 对话区输入文本框：正文产地 -->
+      <textarea id="chat-input" placeholder="和安答说说话吧～自然语言就好（Ctrl+Enter 发送）"></textarea>
+            <!-- 斜杠命令菜单（/ 呼出，快捷指令都在这） -->
+      <div class="slash-menu" id="slash-menu"></div>
+        <!-- 对话区输入发送按钮：最后一公里 -->
+      <div class="chat-input-row">
+  <button class="upload-btn" id="loc-btn" title="上报当前位置（问“怎么去XX”前先点我）">📍</button>
+  <button class="upload-btn" id="upload-btn" title="上传文件 / 照片">＋</button>
+  <input type="file" id="file-input" multiple hidden>
+  <button class="send-btn" id="send-btn">发送 ✧</button>
+</div>
+       </div>
+  </main>
+  <!-- 拖拽这条竖线，调整右栏宽度 -->
+  <div class="resizer resizer-v" data-resize="right" role="separator" aria-label="调整右栏宽度" aria-orientation="vertical" tabindex="0" title="拖动调整左右宽度（方向键也可微调）"></div>
+
+  <!-- 右栏：日程与提醒的值班室 -->
+  <!-- 日程卡片：今天要干嘛一目了然 -->
+  <aside class="col col-right">
+    <!-- 日程卡片标题：值班室门牌 -->
+    <section class="panel schedule">
+        <!-- 日程卡片标题：门牌的另一份拷贝 -->
+      <div class="panel-header"><span>今日日程</span><span><span class="add-btn" id="ics-subscribe-btn" title="订阅课表到系统日历（ICS）">📅</span><span class="add-btn" id="add-memo-btn" title="添加日程">+</span></span></div>
+      <div class="memo-box" id="memo-box">
+        <input id="memo-input" placeholder="记点什么，回车收好~">
+        <button id="memo-confirm">添加</button>
+      </div>  
+      <!-- 日程卡片内容：日程本体 -->
+      <div class="panel-body" id="schedule-list"></div>
+    </section>
+    <!-- 拖拽这条横线，调整日程 / 提醒的高度 -->
+    <div class="resizer resizer-h" data-resize="schedule" role="separator" aria-label="调整日程与提醒高度" aria-orientation="horizontal" tabindex="0" title="拖动调整上下高度（方向键也可微调）"></div>
+        <!-- 提醒卡片：怕你忘事的那个 -->
+    <section class="panel reminders">
+      <div class="panel-header"><span>提醒</span><span><span class="add-btn" id="reminder-ics-all" title="全部提醒打包导出为 ICS 日历文件">⬇</span><span class="add-btn" id="add-reminder-btn" title="添加提醒">+</span></span></div>
+      <div class="reminder-box" id="reminder-box">
+        <input id="reminder-input" placeholder="提醒我做什么？比如：交高数作业">
+        <input type="time" id="reminder-time">
+        <button id="reminder-confirm">添加</button>
+      </div>
+      <div class="panel-body" id="reminder-list"></div>
+    </section>
+  </aside>
+</div>
+
+<script>
+// 工作台布局：三栏宽度 + 左右栏上下高度，拖拽后写进 localStorage，刷新还能记住 ✧
+(function () {
+  const KEY = 'anda_workbench_layout_v1';
+  const DEFAULTS = { left: 280, right: 320, filePct: 45, schedPct: 50 };
+  const MIN = { left: 180, right: 200, center: 360, panel: 120 };
+  const BAR = 6; // 与 CSS 里分隔条的 6px 对齐
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+  let state = { ...DEFAULTS };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      state = {
+        left: num(saved.left, DEFAULTS.left),
+        right: num(saved.right, DEFAULTS.right),
+        filePct: num(saved.filePct, DEFAULTS.filePct),
+        schedPct: num(saved.schedPct, DEFAULTS.schedPct),
+      };
+    }
+  } catch { /* 存档坏了就用默认布局，别连累整个工作台 */ }
+
+  const root = document.documentElement;
+  function apply() {
+    // 宽度：先给中栏留够地方，再卡住左右栏自己的最小宽度。
+    // 只钳制显示值，不动存档里的另一个宽度：拖过头再往回拖，对栏能原样恢复
+    const room = window.innerWidth - BAR * 2;
+    const left = clamp(state.left, MIN.left, Math.max(MIN.left, room - MIN.right - MIN.center));
+    const right = clamp(state.right, MIN.right, Math.max(MIN.right, room - left - MIN.center));
+    root.style.setProperty('--left-w', Math.round(left) + 'px');
+    root.style.setProperty('--right-w', Math.round(right) + 'px');
+
+    // 高度用百分比存：窗口变高变矮时，上下两块也跟着等比伸缩
+    [['filePct', 'file-manager', '--file-pct'], ['schedPct', 'schedule', '--sched-pct']].forEach(([key, sel, cssVar]) => {
+      const h = document.querySelector('.' + sel).parentElement.clientHeight;
+      if (!h) return;
+      const minPct = (MIN.panel / h) * 100;
+      const maxPct = ((h - BAR - MIN.panel) / h) * 100;
+      state[key] = clamp(state[key], minPct, Math.max(minPct, maxPct));
+      root.style.setProperty(cssVar, state[key].toFixed(2) + '%');
+    });
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+
+  function setDimension(kind, delta) {
+    const room = window.innerWidth - BAR * 2;
+    if (kind === 'left') {
+      state.left = clamp(state.left + delta, MIN.left, Math.max(MIN.left, room - MIN.right - MIN.center));
+    } else if (kind === 'right') {
+      state.right = clamp(state.right - delta, MIN.right, Math.max(MIN.right, room - MIN.left - MIN.center)); // 右栏向左拖 = 变宽
+    } else {
+      const sel = kind === 'file' ? 'file-manager' : 'schedule';
+      const h = document.querySelector('.' + sel).parentElement.clientHeight;
+      const key = kind === 'file' ? 'filePct' : 'schedPct';
+      state[key] += (delta / h) * 100;
+    }
+    apply();
+  }
+
+  document.querySelectorAll('.resizer').forEach((bar) => {
+    const kind = bar.dataset.resize;
+    const vertical = bar.classList.contains('resizer-v');
+    let start = 0;
+
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      start = vertical ? e.clientX : e.clientY;
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add('active');
+      document.body.classList.add('is-resizing');
+      document.body.style.cursor = vertical ? 'col-resize' : 'row-resize';
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!bar.hasPointerCapture(e.pointerId)) return;
+      const now = vertical ? e.clientX : e.clientY;
+      setDimension(kind, now - start);
+      start = now; // 按增量累加：拖到边界后往回拖能立刻响应，不会“卡住一段”
+    });
+    function end(e) {
+      if (!bar.hasPointerCapture(e.pointerId)) return;
+      bar.releasePointerCapture(e.pointerId);
+      bar.classList.remove('active');
+      document.body.classList.remove('is-resizing');
+      document.body.style.cursor = '';
+      save();
+    }
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+
+    // 键盘也能微调：方向键 16px 一档
+    bar.addEventListener('keydown', (e) => {
+      const verticalKeys = { ArrowLeft: -16, ArrowRight: 16 };
+      const horizontalKeys = { ArrowUp: -16, ArrowDown: 16 };
+      const delta = (vertical ? verticalKeys : horizontalKeys)[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      setDimension(kind, delta);
+      save();
+    });
+  });
+
+  const reset = document.getElementById('layout-reset');
+  if (reset) reset.addEventListener('click', () => { state = { ...DEFAULTS }; apply(); save(); });
+
+  apply();
+  let pending = false;
+  window.addEventListener('resize', () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; apply(); });
+  });
+})();
+</script>
+
+<!-- 文件预览遮罩层：全屏看文件用的（点遮罩空白处关闭） -->
+<div class="preview-mask" id="preview-mask">
+  <div class="preview-card">
+    <div class="preview-bar">
+            <span class="pv-title">
+        <span class="pv-icon" id="preview-icon">📄</span>
+        <span class="pv-name" id="preview-title"></span>
+        <span class="pv-ext" id="preview-ext"></span>
+      </span>
+      <span class="pv-actions">
+        <button id="preview-download">⬇ 下载</button>
+        <button id="preview-close">✕ 关闭</button>
+      </span>
+    </div>
+    <div class="preview-body" id="preview-body"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'm-backdrop';
+  document.body.appendChild(backdrop);
+  window.closeDrawers = function () {
+    document.querySelectorAll('.col-left, .col-right').forEach(function (el) { el.classList.remove('open'); });
+    backdrop.classList.remove('show');
+  };
+  function toggleDrawer(sel) {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    const willOpen = !el.classList.contains('open');
+    window.closeDrawers();
+    if (willOpen) { el.classList.add('open'); backdrop.classList.add('show'); }
+  }
+  const bl = document.getElementById('btn-left');
+  const br = document.getElementById('btn-right');
+  if (bl) bl.addEventListener('click', function () { toggleDrawer('.col-left'); });
+  if (br) br.addEventListener('click', function () { toggleDrawer('.col-right'); });
+  backdrop.addEventListener('click', window.closeDrawers);
+})();
+</script>
+<script type="module">
+import { createDocDrawer } from '../assets/docs_viewer.js';
+window.__andaOpenDocs = function () {
+  const drawer = createDocDrawer({ token: localStorage.getItem('token') || '' });
+  drawer.open();
+};
+</script>
+<script>
+// 没登录？请回首页 (´･ω･`)
+// 从 localStorage 捞登录 token
+const token = localStorage.getItem('token');
+// token 都不在，跳回首页别逗留
+if (!token) { location.href = '../index.html'; }
+// 定义 API 函数：安答的后勤线
+const api = async (url, opts={}) => {
+  try {
+    // 发送 API 请求，Authorization 一起捎上
+    const res = await fetch(url, { headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+token }, ...opts });
+    // 解析 JSON：500 等错误页不是 JSON，也别丢真实状态码（status 0 只代表真的连不上，别冤枉后端）
+    let data = {};
+    try { data = await res.json(); } catch {}
+    // 返回 API 响应（status 留给调用方区分 401/网络失败等场景）
+    return { ok: res.ok, status: res.status, data };
+    // 如果 API 请求失败，返回错误响应，异常不许乱飞
+  } catch { return { ok:false, status:0, data:{} }; }
+};
+const $ = id => document.getElementById(id);
+
+// 设置入口：退出登录 / 注销账号都去独立设置页处理
+$('settings-btn').onclick = () => { location.href = './settings.html'; };
+// 文档入口：在当前工作台内打开文档抽屉，不跳转页面
+$('docs-btn').onclick = () => { if (window.__andaOpenDocs) window.__andaOpenDocs(); };
+
+// ===== 左栏上：资源管理器（VS Code 风格，真实数据：GET /upload/ 当前用户自己的文件） =====
+// 上传目录本身是平的，只好按扩展名分到虚拟文件夹装门面（图片/文档/表格/演示/压缩包） (¬‿¬)
+const FM_GROUPS = [
+  { key:'图片',   icon:'🖼', exts:['png','jpg','jpeg','gif','webp','bmp'] },
+  { key:'文档',   icon:'📄', exts:['pdf','doc','docx','txt','md'] },
+  { key:'表格',   icon:'📊', exts:['xls','xlsx','csv'] },
+  { key:'演示',   icon:'📽', exts:['ppt','pptx'] },
+  { key:'压缩包', icon:'🗜', exts:['zip'] },
+];
+const fmOpenGroups = new Set(FM_GROUPS.map(g => g.key));  // 展开的分组（默认全敞开）
+let fmRootOpen = true;                                     // 根节点开不开
+
+const fmGroupOf = name => {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  return FM_GROUPS.find(g => g.exts.includes(ext)) || { key:'其他', icon:'📦' };
+};
+
+// 状态行（空态/重试/过期提示统一走这，不许散装输出）
+function fmMsg(text, color) {
+  const li = document.createElement('li');
+  li.className = 'fm-msg';
+  li.style.color = color || '';
+  li.textContent = text;
+  return li;
+}
+
+// 每类文件的专属图标（像资源管理器一样按类型上色）
+const FM_ICONS = { png:'🖼️', jpg:'🖼️', jpeg:'🖼️', gif:'🖼️', webp:'🖼️', bmp:'🖼️', pdf:'📕', doc:'📘', docx:'📘', xls:'📗', xlsx:'📗', csv:'📊', ppt:'📙', pptx:'📙', txt:'📃', md:'📝', zip:'🗜️' };
+const extOf = name => (name.split('.').pop() || '').toLowerCase();
+const iconOf = name => FM_ICONS[extOf(name)] || '📄';
+
+// 渲染树：我的文件 → 类型文件夹（可折叠）→ 文件（点击预览，悬停出按钮）
+let fmFiles = [];   // 当前用户的已上传文件名列表（send 时校验正文 @引用 是否真实存在）
+function renderFm(files) {
+  fmFiles = files;
+  const box = $('fm-tree');
+  box.innerHTML = '';
+  const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB';
+  if (!files.length) {
+    box.appendChild(fmMsg('小抽屉空空如也 (´•̥ω•̥`) 点 ⇪ 或对话框 ＋ 传一个吧~'));
+    return;
+  }
+  const groups = new Map();
+  files.forEach(f => {
+    const g = fmGroupOf(f.file_name);
+    if (!groups.has(g.key)) groups.set(g.key, []);
+    groups.get(g.key).push(f);
+  });
+  groups.forEach((items, key) => {
+    const node = document.createElement('li');            // 类型文件夹节点
+    const open = fmOpenGroups.has(key);
+    const row = document.createElement('div');
+    row.className = 'fm-row';
+    const chev = document.createElement('span');
+    chev.className = 'fm-chevron' + (open ? '' : ' closed');
+    chev.textContent = '▼';
+    const icon = document.createElement('span');
+    icon.textContent = '📁';
+    const name = document.createElement('span');
+    name.className = 'fm-name';
+    name.textContent = key;
+    const count = document.createElement('span');
+    count.className = 'fm-count';
+    count.textContent = items.length;
+    row.append(chev, icon, name, count);
+    row.onclick = () => { fmOpenGroups.has(key) ? fmOpenGroups.delete(key) : fmOpenGroups.add(key); renderFm(files); };
+    node.appendChild(row);
+    if (open) {
+      const kids = document.createElement('ul');          // 子层级：缩进 + 竖线导轨
+      kids.className = 'fm-children';
+      items.forEach(f => {
+        const li = document.createElement('li');
+        li.className = 'fm-row';
+        const ghost = document.createElement('span');     // 占位，让文件图标与文件夹图标对齐
+        ghost.className = 'fm-chevron';
+        ghost.style.visibility = 'hidden';
+        const fi = document.createElement('span');
+        fi.textContent = iconOf(f.file_name);
+        const fn = document.createElement('span');
+        fn.className = 'fm-name';
+        fn.textContent = f.file_name;
+        const sz = document.createElement('span');
+        sz.className = 'fm-size';
+        sz.textContent = fmt(f.size);
+        const dl = document.createElement('button');      // 悬停浮出的下载按钮
+        dl.className = 'fm-dl';
+        dl.textContent = '⬇';
+        dl.title = '下载';
+        dl.onclick = e => { e.stopPropagation(); downloadFile(f.file_name); };
+        const rf = document.createElement('button');      // 悬停浮出的引用按钮：插到对话框
+        rf.className = 'fm-ref';
+        rf.textContent = '＠';
+        rf.title = '引用到对话框';
+        rf.onclick = e => { e.stopPropagation(); insertRef(f.file_name); };
+        const del = document.createElement('button');     // 悬停浮出的删除按钮
+        del.className = 'fm-del';
+        del.textContent = '✕';
+        del.title = '删除该文件';
+        del.onclick = e => { e.stopPropagation(); removeFile(f.file_name); };
+        li.title = `${f.file_name}\n${fmt(f.size)} · ${f.uploaded_at || ''} · 点击预览 · ＠引用`;
+        li.append(ghost, fi, fn, sz, rf, del, dl);
+        li.onclick = () => previewFile(f.file_name);
+        kids.appendChild(li);
+      });
+      node.appendChild(kids);
+    }
+    box.appendChild(node);
+  });
+}
+
+async function loadFiles() {
+  const box = $('fm-tree');
+  box.innerHTML = '';
+  const { ok, status, data } = await api('/upload/');
+  if (status === 401) {
+    box.appendChild(fmMsg('登录过期啦 (´･ω･`) 正在送你去登录页…', '#f14c4c'));
+    setTimeout(() => location.href = '../index.html', 1200);
+    return;
+  }
+  if (status === 0 || status >= 500) {
+    // 加载瞬间后端可能正在重启：自动重试直到叫醒它，绝不一次性摆烂 (๑•̀ㅂ•́)و✧
+    box.appendChild(fmMsg(`${status === 0 ? '后端(8000)叫不醒' : '后端闹脾气了(HTTP ' + status + ')'}，5秒后再试一次…`, '#e2c08d'));
+    setTimeout(loadFiles, 5000);
+    return;
+  }
+  if (!ok || !data || data.code !== 0) {
+    box.appendChild(fmMsg(`文件没取回来呢 (。•́︿•̀。) 原因：${(data && (data.message || data.detail)) || 'HTTP ' + status}`, '#e2c08d'));
+    return;
+  }
+  renderFm(data.data || []);
+}
+
+// 上传成功后调用：自动展开文件所属分组再刷新，新文件火速亮相 (๑•̀ㅂ•́)و✧
+function revealFile(fileName) {
+  fmOpenGroups.add(fmGroupOf(fileName).key);
+  loadFiles();
+}
+
+// 根行交互：整体折叠/展开；工具条管 上传/刷新/全部折叠
+$('fm-root-chevron').onclick = () => {
+  fmRootOpen = !fmRootOpen;
+  $('fm-root-chevron').classList.toggle('closed', !fmRootOpen);
+  document.querySelector('.file-manager .panel-body').style.display = fmRootOpen ? '' : 'none';
+};
+$('fm-upload').onclick = () => $('file-input').click();
+$('fm-refresh').onclick = loadFiles;
+$('fm-collapse').onclick = () => { fmOpenGroups.clear(); loadFiles(); };
+
+// ===== 文件下载与预览（fetch 带请求头取回二进制：img/iframe 标签带不上 Authorization，浏览器经典短板，只能手动搬 (´•̥ω•̥`)） =====
+const PREVIEW_IMG = ['png','jpg','jpeg','gif','webp','bmp'];
+const PREVIEW_TEXT = ['txt','md','csv','json','log'];
+
+function toast(msg, duration = 2500) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), duration);
+}
+
+async function fetchBlob(fileName) {
+  const res = await fetch('/upload/download/' + encodeURIComponent(fileName), {
+    headers: { 'Authorization': 'Bearer ' + token },
+  });
+  if (!res.ok) {
+    let msg = 'HTTP ' + res.status;
+    try { msg = (await res.json()).message || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res.blob();
+}
+
+async function downloadFile(fileName) {
+  try {
+    const blob = await fetchBlob(fileName);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('下载出发啦～' + fileName);
+  } catch (err) {
+    toast('下载失败 (＞﹏＜) ' + err.message);
+  }
+}
+
+const previewMask = $('preview-mask');
+
+// 删除文件：二次确认后才肯动手调 DELETE，成功刷新左栏树
+async function removeFile(fileName) {
+  if (!confirm(`确定删掉「${fileName}」吗？删了就找不回来啦 (。•́︿•̀。)`)) return;
+  try {
+    const res = await fetch('/upload/' + encodeURIComponent(fileName), {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + token },
+    });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (res.ok && data.code === 0) {
+      toast('删掉啦～' + fileName);
+      loadFiles();
+    } else {
+      toast('删除失败 (＞﹏＜) ' + (data.message || data.detail || 'HTTP ' + res.status));
+    }
+  } catch {
+    toast('删除失败 (＞﹏＜) 后端(8000)没醒或网络断了');
+  }
+}
+
+function closePreview() { previewMask.classList.remove('show'); }
+
+async function previewFile(fileName) {
+  const ext = extOf(fileName);
+  const canPreview = PREVIEW_IMG.includes(ext) || PREVIEW_TEXT.includes(ext) || ext === 'pdf';
+  if (!canPreview) {
+    downloadFile(fileName);
+    toast('这种类型还不会预览呢 (´･ω･`) 先直接下载给你啦');
+    return;
+  }
+  const body = $('preview-body');
+  $('preview-title').textContent = fileName;
+  $('preview-download').onclick = () => downloadFile(fileName);
+  $('preview-close').onclick = closePreview;
+   $('preview-icon').textContent = iconOf(fileName);
+  $('preview-ext').textContent = ext || 'file';
+  previewMask.classList.add('show');
+  body.className = 'preview-body';
+  body.innerHTML = '<div class="pv-loading"></div>';
+  try {
+    const blob = await fetchBlob(fileName);
+    if (PREVIEW_IMG.includes(ext)) {
+           body.classList.add('pv-img');
+      const img = document.createElement('img');       // 图片：直接看图，点击放大/还原
+      img.src = URL.createObjectURL(blob);
+      img.onclick = () => img.classList.toggle('pv-zoomed');
+      body.innerHTML = ''; body.appendChild(img);
+    } else if (ext === 'pdf') {
+      const frame = document.createElement('iframe');  // PDF：浏览器原生渲染
+      frame.src = URL.createObjectURL(blob);
+      body.innerHTML = ''; body.appendChild(frame);
+    } else {
+      const text = await blob.text();                  // 文本类：显示原文
+      const pre = document.createElement('pre');
+      pre.textContent = text;                          // textContent 赋值，天然防注入
+      body.innerHTML = ''; body.appendChild(pre);
+    }
+   } catch (err) {
+    body.innerHTML = '<div class="pv-error"><span class="pv-err-icon">⚠️</span>加载失败 (＞﹏＜) ' + err.message + '</div>';
+  }
+}
+// 点遮罩空白处也能关掉预览
+previewMask.onclick = e => { if (e.target === previewMask) closePreview(); };
+// 按 Esc 也能关掉预览，键盘党狂喜 (¬‿¬)
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && previewMask.classList.contains('show')) closePreview(); });
+
+loadFiles();
+
+// ===== 左栏下：历史对话（localStorage 持久化） =====
+// 从 localStorage 里捞历史对话
+let history = (() => { try { return JSON.parse(localStorage.getItem('agent_history') || '[]') || []; } catch { localStorage.removeItem('agent_history'); return []; } })();
+// 渲染历史对话列表（这行注释在文件里迷路过好几次，见谅 (。•́︿•̀。)）
+let currentChatId = null;
+// 保存历史对话到 localStorage（仅本地缓存；云端由服务端在对话流内落库，前端只拉不推，分工明确 (๑•̀ㅂ•́)و✧）
+function saveHistory(){ localStorage.setItem('agent_history', JSON.stringify(history)); }
+// 渲染历史对话列表（这行注释在文件里迷路过好几次，见谅 (。•́︿•̀。)）
+function renderHistory() {
+    // 清空历史对话列表：先腾地方
+  const box = $('history-list'); box.innerHTML = '';
+    // 渲染历史对话列表（这行注释在文件里迷路过好几次，见谅 (。•́︿•̀。)）
+    // 遍历历史对话列表：挨个点名
+    // 造列表项
+    // 给列表项戴类名
+    // 填上列表项内容
+    // 送进父元素怀里
+  history.forEach(h => {
+    // 渲染当前列表项：主角登场
+    // 造列表项
+    // 给列表项戴类名
+    // 填上列表项内容
+    // 送进父元素怀里
+    const div = document.createElement('div');
+    // 再戴一次类名
+    // 再填一次内容
+    // 再送一次父元素
+    div.className = 'history-item' + (h.id===currentChatId?' active':'');
+    // 内容单独再补一笔
+    // 送进父元素
+    div.innerHTML = `<div class="history-title">${h.title}</div><div class="history-time">${h.time}</div>`;
+    const del = document.createElement('span');
+del.className = 'del-btn';
+del.textContent = '−';
+del.title = '删除该对话';
+del.onclick = e => {
+  e.stopPropagation();
+  history = history.filter(x => x.id !== h.id);
+  saveHistory();
+  if (token) fetch('/agent/history/' + h.id, { method:'DELETE',
+    headers:{ 'Authorization':'Bearer '+token } }).catch(()=>{});   // 服务端同步删，别的设备刷新后也不再阴魂不散
+  if (currentChatId === h.id) {
+    currentChatId = null;
+    if (history.length) selectChat(history[0].id); else newChat();
+  } else renderHistory();
+};
+div.appendChild(del);
+    // 点列表项就切到该对话
+    // 渲空对话消息：先腾空舞台
+    // 遍历该对话的所有消息
+    // 渲染消息本体
+    // 消息送进父元素
+    // 渲染历史对话列表（这行注释在文件里迷路过好几次，见谅 (。•́︿•̀。)）
+    div.onclick = () => selectChat(h.id);
+    // 列表项送进父元素
+    box.appendChild(div);
+  });
+}
+// 切换到指定对话：搬家现场
+function selectChat(id) {
+    // 切换到指定对话：搬家现场
+  currentChatId = id;
+  refs = []; renderRefs();   // 引用不跨对话残留：切走就清空，防止上个对话的文件带进这条消息
+  let pendingTools = [];   // 暂存 AI 工具消息，遇到其后的 ai 消息时并入思维面板
+    // 渲空对话消息：先腾空舞台
+  const h = history.find(x=>x.id===id);
+    // 渲染指定对话的所有消息：老对话重放现场
+    // 渲空对话消息：先腾空舞台
+  $('chat-messages').innerHTML = '';
+    // 渲染指定对话的所有消息：老对话重放现场
+    // 渲染该对话的所有消息（这行注释当年乱码，今日平反 (。•́︿•̀。)）
+    // 渲染消息本体
+    // 消息送进父元素
+    // 渲染历史对话列表（这行注释在文件里迷路过好几次，见谅 (。•́︿•̀。)）
+  (h?.messages||[]).forEach(m => {
+    // AI 调用的工具消息（后端落库 role=tool）：不再渲染独立气泡，暂存后并入其后 ai
+    // 消息的思维面板（落库顺序保证 tool 先于 ai）；nav 成功结果额外出导航卡片
+    if (m.role === 'tool' && m.tool && m.tool !== 'upload') {
+      if (m.tool === 'nav') {
+        try { const r = JSON.parse(m.content); if (r && r.ok) appendNavCard(r); } catch {}
+      }
+      pendingTools.push({ tool_name: m.tool, content: m.content });
+      return;
+    }
+    if (m.role === 'user') pendingTools = [];   // 防御：正常落库顺序 tool 总在 ai 前，防的就是意外
+    appendMessage(m.role, m.content, m.tool, m.reasoning, pendingTools.splice(0));
+  });
+    // 渲染历史对话列表（这行注释在文件里迷路过好几次，见谅 (。•́︿•̀。)）
+  renderHistory();
+}
+function newChat() {
+    // 创建新对话：开新坑
+  currentChatId = 'c_' + Date.now();
+  refs = []; renderRefs();   // 新对话同样不带旧引用（send 内兜底调用时引用合并还没开始，不受影响，放心）
+    // 渲空对话消息：先腾空舞台
+  $('chat-messages').innerHTML='';
+    // 渲染新对话的所有消息（复制粘贴五连，历史遗迹请勿模仿 (¬‿¬)）
+    // 渲染新对话的所有消息（复制粘贴五连，历史遗迹请勿模仿 (¬‿¬)）
+    // 渲染新对话的所有消息（复制粘贴五连，历史遗迹请勿模仿 (¬‿¬)）
+    // 渲染新对话的所有消息（复制粘贴五连，历史遗迹请勿模仿 (¬‿¬)）
+    // 渲染新对话的所有消息（复制粘贴五连，历史遗迹请勿模仿 (¬‿¬)）
+  history.unshift({ id:currentChatId, title:'新对话', time:new Date().toLocaleString(), messages:[] });
+    // 保存新对话到 localStorage：落袋为安
+  saveHistory(); renderHistory(); $('chat-messages').innerHTML='';
+}
+// 点"新对话"按钮就开新坑
+$('new-chat').onclick = newChat;
+
+// ===== 中栏：对话 =====
+// 渲染消息（toolCalls：需要并入思维面板的工具调用记录 [{tool_name,content}]，历史重放用）
+function appendMessage(role, content, toolName, reasoning, toolCalls) {
+    // 渲染消息本体
+  const box = $('chat-messages');
+  const div = document.createElement('div');
+    // 给消息定类名
+  div.className = 'msg ' + (role==='user'?'user':(role==='tool'?'tool':'ai'));
+  const bubble = document.createElement('div');
+    // nav 工具的成功结果 → 结构化导航卡片（实时消息与历史重放都走这里，点按钮直达高德）
+  if (role === 'tool' && toolName === 'nav') {
+    try {
+      const r = JSON.parse(content);
+      if (r && r.ok) { appendNavCard(r); return; }   // 失败结果仍按普通 JSON 气泡显示
+    } catch {}
+  }
+  bubble.className = 'bubble';
+    // 填消息正文
+  const text = toolName
+    ? (toolName === 'upload' ? `文件上传\n${content}` : `调用工具: ${toolName}\n${content}`)
+    : content;
+  if (reasoning || (toolCalls && toolCalls.length)) {
+    // 折叠思考面板：思维文本 + 工具调用行（点开能看返回详情），与实时流同一套样式
+    const think = document.createElement('details'); think.className = 'think';
+    think.innerHTML = '<summary>-思考过程-</summary><div class="think-body"></div>';
+    const thinkBody = think.querySelector('.think-body');
+    if (reasoning) {
+      const span = document.createElement('span'); span.className = 'reason-text';
+      span.textContent = reasoning;
+      thinkBody.appendChild(span);
+    }
+    (toolCalls || []).forEach(t => thinkBody.appendChild(makeToolItem(t.tool_name, t.content)));
+    const body = document.createElement('div');
+    body.textContent = text;
+    bubble.append(think, body);
+    // 历史重放的知识库命中 → 答案气泡底部补来源行（与实时流同一套样式）
+    (toolCalls || []).forEach(t => {
+      if (t.tool_name === 'knowledge') {
+        try { const r = JSON.parse(t.content); if (r && r.ok) appendCite(bubble, r.hits); } catch {}
+      }
+    });
+  } else {
+    bubble.textContent = text;
+  }
+    // 消息送进父元素
+  div.appendChild(bubble); box.appendChild(div);
+    // 滚动到最底部，别错过新气泡
+  box.scrollTop = box.scrollHeight;
+}
+// 导航卡片：把 nav 工具的真实结果拼成可点的一块（目的地/距离耗时/路线要点/高德直达按钮，拒绝天书 JSON）
+function appendNavCard(r) {
+  const MODE_CN = { walk: '步行', ride: '骑行', drive: '驾车' };
+  const box = $('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg tool';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble nav-card';
+  const head = document.createElement('div');
+  head.className = 'nav-head';
+  head.textContent = '🧭 ' + (r['目的地'] || '目的地');
+  const origin = document.createElement('span');
+  origin.className = 'nav-origin';
+  origin.textContent = '　' + (r['起点'] || '');
+  head.appendChild(origin);
+  const meta = document.createElement('div');
+  meta.className = 'nav-meta';
+  meta.textContent = '🚶 ' + (MODE_CN[r['方式']] || r['方式'] || '') + ' · '
+    + r['距离_公里'] + ' 公里 · 约 ' + r['预计_分钟'] + ' 分钟';
+  const ol = document.createElement('ol');
+  ol.className = 'nav-steps';
+  (r['路线要点'] || []).forEach(s => { const li = document.createElement('li'); li.textContent = s; ol.appendChild(li); });
+  const go = document.createElement('a');
+  go.className = 'nav-go';
+  go.href = r['高德导航链接'] || '#';
+  go.target = '_blank'; go.rel = 'noopener';
+  go.textContent = '打开高德导航 ↗';
+  bubble.append(head, meta, ol, go);
+  div.appendChild(bubble); box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+// 引用溯源：知识库工具的检索命中 → 答案气泡底部的来源行（条目号+相关度）。
+// 数据一律来自工具真实返回，不信任模型口头转述的编号——防幻觉闭环的展示端
+function appendCite(bubble, hits) {
+  if (!hits || !hits.length) return;
+  const line = document.createElement('div');
+  line.className = 'cite';
+  line.textContent = '来源：' + hits
+    .filter(h => h.no != null)
+    .map(h => '#' + h.no + '（相关度 ' + (typeof h.score === 'number' ? h.score.toFixed(2) : h.score) + '）')
+    .join(' · ');
+  if (line.textContent !== '来源：') bubble.appendChild(line);
+}
+// 工具调用行（思维面板内）：一行"调用工具：XXX >"，点开看返回详情（实时流与历史重放共用一套）
+function makeToolItem(toolName, resultJson) {
+  const item = document.createElement('details'); item.className = 'tool-item';
+  const sum = document.createElement('summary');
+  sum.textContent = '调用工具：' + (toolName || 'unknown');
+  const pre = document.createElement('pre'); pre.className = 'tool-detail';
+  pre.textContent = resultJson || '';
+  item.append(sum, pre);
+  return item;
+}
+// 流式对话：SSE 逐块渲染 + 可折叠思考过程面板（模型不下发 reasoning 时面板识相隐身）
+async function sendStream(text, refsList) {
+  const div = document.createElement('div'); div.className = 'msg ai';
+  const bubble = document.createElement('div'); bubble.className = 'bubble';
+  const think = document.createElement('details'); think.className = 'think';
+  think.innerHTML = '<summary>-思考过程-</summary><div class="think-body"></div>';
+  const body = document.createElement('div');
+  bubble.append(think, body);
+  div.appendChild(bubble);   // 关键：气泡必须挂进消息行，否则全程游离、流式渲染看不见，当初排查好久 (＞﹏＜)
+  const box = $('chat-messages');
+  box.appendChild(div);
+  let answer = '', reasoning = '', sawThink = false, kbHits = null;   // kbHits：知识库工具命中，随 done 事件渲染来源行
+  // 思维面板分段渲染：思维文本段与工具调用行按到达顺序交替——工具行天然落在思维流的
+  // 真实时间位置（第几轮调用就在哪），后续思维另起一段，实现"跟着模型的思维面走" (๑•̀ㅂ•́)و✧
+  const thinkBody = think.querySelector('.think-body');
+  let reasonSpan = null;
+  let pendTool = null;   // "正在调用工具"占位行，等真结果到了就请它退场 (。•́︿•̀。)
+  const newReasonSpan = () => {
+    reasonSpan = document.createElement('span');
+    reasonSpan.className = 'reason-text';
+    thinkBody.appendChild(reasonSpan);
+  };
+  try {
+    const res = await fetch('/agent/chat/stream', { method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+token },
+      body: JSON.stringify({ utterance:text, refs:refsList, chat_id: currentChatId }) });
+    if (!res.ok || !res.body) throw new Error('http ' + res.status);
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream:true });
+      const parts = buf.split('\n\n'); buf = parts.pop();
+      for (const p of parts) {
+        const line = p.trim(); if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim(); if (payload === '[DONE]') continue;
+        let ev; try { ev = JSON.parse(payload); } catch { continue; }
+        if (ev.type === 'tool_start') {
+          // 执行前先亮出"正在调用工具：XXX"占位行，结果到达（tools 事件）后替换成可展开详情
+          if (!sawThink) { think.open = true; sawThink = true; }
+          reasonSpan = null;
+          if (pendTool) pendTool.remove();
+          pendTool = document.createElement('div');
+          pendTool.className = 'tool-pending';
+          pendTool.textContent = '正在调用工具：' + ((ev.names || []).join('、') || '…');
+          thinkBody.appendChild(pendTool);
+          box.scrollTop = box.scrollHeight;
+        } else if (ev.type === 'tools') {
+          // 工具调用并入思维面板：一行"调用工具：XXX >"，点击展开看返回详情
+          if (pendTool) { pendTool.remove(); pendTool = null; }   // 占位行让位给真身
+          if (!sawThink) { think.open = true; sawThink = true; }
+          reasonSpan = null;   // 工具行截断当前思维段，之后新思维另起一段
+          (ev.tool_calls||[]).forEach(t => {
+            thinkBody.appendChild(makeToolItem(t.tool_name, JSON.stringify(t.result || {}, null, 2)));
+            // 知识库命中先存起来：来源行要等答案正文渲染完才挂（done 事件），别抢在正文前
+            if (t.tool_name === 'knowledge') {
+              try { const r = t.result || {}; if (r.ok && r.hits?.length) kbHits = r.hits; } catch {}
+            }
+            // nav 的成功结果仍出独立导航卡片（按钮直达高德，不能只收在折叠里吃灰）
+            if (t.tool_name === 'nav') {
+              try { const r = t.result || {}; if (r.ok) appendNavCard(r); } catch {}
+            }
+            // 提醒设置成功 → 自动下载 ICS 日历文件，引导用户用系统日历打开（到点前至少5分钟响铃）
+            if (t.tool_name === 'reminder_set') {
+              try {
+                const r = t.result || {};
+                if (r.ok && r.reminder?.id) {
+                  downloadIcs('/reminder/' + r.reminder.id + '/ics', 'reminder-' + r.reminder.id + '.ics',
+                    '日历文件自动下载好啦～用系统日历打开（双击文件或在日历App里导入），到点前至少5分钟会响铃哦');
+                }
+              } catch {}
+            }
+          });
+          box.scrollTop = box.scrollHeight;
+        } else if (ev.type === 'reasoning') {
+          if (!sawThink) { think.open = true; sawThink = true; }
+          if (!reasonSpan) newReasonSpan();
+          reasoning += ev.delta;   // 变量留一份进历史，DOM 只管实时露脸
+          reasonSpan.textContent += ev.delta;
+          box.scrollTop = box.scrollHeight;
+        } else if (ev.type === 'content') {
+          if (sawThink) think.open = false;   // 正文开始，思考面板自觉收起
+          answer += ev.delta; body.textContent = answer;
+          box.scrollTop = box.scrollHeight;
+        } else if (ev.type === 'error') {
+          answer += '\n\n⚠️ ' + (ev.message || '回复到一半断线了 (＞﹏＜)');
+          body.textContent = answer;
+        } else if (ev.type === 'done') {
+          if (ev.answer) { answer = ev.answer; body.textContent = answer; }
+          appendCite(bubble, kbHits);   // 答案正文定格后再挂来源行，位置才不会跑到正文前
+        }
+      }
+    }
+    if (!answer) body.textContent = '（安答这次沉默了 (´･ω･`)）';
+    // 思考面板没收到任何内容就藏起来，空壳子挂着怪丢人的 (¬‿¬)
+    if (!sawThink) think.style.display = 'none';
+    return { answer, reasoning };
+  } catch {
+    if (answer) {
+      // 连接中断：已收到的内容照常保留并入历史，只追加中断提示（文章 5.3 的工程实践，finally 是最后的倔强）
+      body.textContent = answer + '\n\n⚠️ 连接中断啦 (＞﹏＜) 回复可能不完整';
+      return { answer, reasoning };
+    }
+    body.textContent = '安答暂时够不着服务 (´･ω･`) 稍后再叫我一次~';
+    think.style.display = 'none';
+    return { answer: '', reasoning: '' };
+  }
+}
+let sending = false;   // 流式回复未结束前禁止再次发送：按钮禁用只挡鼠标点击，Ctrl+Enter 会绕过，入口级加锁才拦得住
+async function send() {
+    // 发送消息：主流程开跑
+    // 渲空对话消息：先腾空舞台
+  const input = $('chat-input'); const text = input.value.trim();
+    // 检查输入是否为空：空手可发不出弹幕
+  if (!text || sending) return;
+    // 禁用发送按钮，防止连发
+    // 清空输入框
+    // 渲染用户消息：先让用户亮个相
+  const btn = $('send-btn'); btn.disabled = true; input.value='';
+  sending = true;
+    // 渲染用户消息：先让用户亮个相
+  appendMessage('user', text);
+  if (!currentChatId) newChat();
+    // 渲染新对话的所有消息（复制粘贴五连，历史遗迹请勿模仿 (¬‿¬)）
+  const h = history.find(x=>x.id===currentChatId);
+
+  h.messages.push({role:'user', content:text});
+  if (h.title==='新对话') h.title = text.slice(0,15);
+  saveHistory(); renderHistory();
+   try {
+    // 合并引用来源：输入框上方的文件卡片 + 正文里手打的 @文件名；正文匹配到的必须
+    // 是真实存在的文件才带上——否则邮箱(@xx@qq.com)、@10.30 之类全被错当文件，这坑踩过 (。•́︿•̀。)
+    const textRefs = (text.match(/@[^@\s]+\.[A-Za-z0-9]+/g) || []).map(s => s.slice(1));
+    const known = new Set(fmFiles.map(f => f.file_name));
+    const allRefs = [...new Set([...refs, ...textRefs.filter(n => known.has(n))])];
+    const { answer, reasoning } = await sendStream(text, allRefs);
+    if (answer) {
+      h.messages.push({role:'ai', content:answer, reasoning});   // reasoning 一并入历史，刷新/重放可重建思考面板
+      refs = []; renderRefs();   // 发送成功后清空卡片；失败保留，方便直接重发
+    }
+  } catch (err) {
+    console.error('send failed:', err);   // 前端异常至少喊一声，别静悄悄装没事
+    appendMessage('ai', '出小差错啦 (＞﹏＜) ' + (err && err.message || '未知错误') + '，按 F12 看看控制台嘛');
+  } finally { sending = false; saveHistory(); btn.disabled = false; input.focus(); loadSchedule(); loadReminders(); }   // 对话里可能刚改了课表/备忘/提醒，右栏立即同步
+}
+$('send-btn').onclick = send;
+// ===== 输入区左下角：上传文件 —— 逻辑链：选择→校验→上传→进度→结果→失败可重试 =====
+const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_FILES = 5;
+const OK_EXT = ['png','jpg','jpeg','gif','webp','pdf','doc','docx','xls','xlsx','ppt','pptx','txt','md','csv','zip'];
+const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB';
+
+// 上传结果写进当前对话历史（role:'tool'，刷新/切对话都还看得到）
+function pushToolHistory(content) {
+  if (!currentChatId) newChat();
+  const h = history.find(x => x.id === currentChatId);
+  if (h) { h.messages.push({ role:'tool', content, tool:'upload' }); saveHistory(); }
+}
+
+// 新建一个能动态刷新进度的 tool 气泡
+function makeBubble() {
+  const div = document.createElement('div');
+  div.className = 'msg tool';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  div.appendChild(bubble);
+  const box = $('chat-messages');
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+  return bubble;
+}
+
+function uploadFile(file) {
+  return new Promise(resolve => {
+    const bubble = makeBubble();
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const head = `📎 ${file.name} (${fmtSize(file.size)})`;
+    const fail = msg => { bubble.className = 'bubble err'; bubble.textContent = `${head}\n✕ ${msg}`; resolve(false); };
+    if (!OK_EXT.includes(ext)) return fail(`.${ext || '未知'} 格式我还咽不下去呢 (。•́︿•̀。)`);
+    if (file.size > MAX_SIZE) return fail('营养过剩啦 (＞﹏＜) 超过 10MB 上限，压缩一下再喂我吧~');
+    if (!file.size) return fail('这文件空空的呢 (´･ω･`) 什么都没有呀');
+    const send = () => {
+      bubble.className = 'bubble';
+      bubble.onclick = null;
+      bubble.textContent = `${head}\n上传中 0%`;
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload/');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.upload.onprogress = ev => {
+        if (ev.lengthComputable) bubble.textContent = `${head}\n上传中 ${Math.round(ev.loaded / ev.total * 100)}%`;
+      };
+      xhr.onload = () => {
+        let res = {};
+        try { res = JSON.parse(xhr.responseText) || {}; } catch {}
+        if (xhr.status === 200 && res.code === 0) {
+          bubble.className = 'bubble ok';
+          const fid = (res.data && res.data.file_id) || '-';
+          bubble.textContent = `${head}\n✓ 上传成功 (๑•̀ㅂ•́)و✧ file_id: ${fid}`;
+          pushToolHistory(`上传成功啦～${file.name}（file_id: ${fid}）`);
+          if (typeof revealFile === 'function') revealFile(file.name); // 左栏资源管理器同步刷新并展开分组
+          return resolve(true);
+        }
+        if (xhr.status === 401) {
+          fail((res.detail || res.message || '登录已过期') + '，马上送你回登录页');
+          localStorage.removeItem('token');
+          return setTimeout(() => location.href = '../index.html', 1000);
+        }
+        bubble.className = 'bubble err';
+        bubble.textContent = `${head}\n✕ 上传失败 (＞﹏＜) ${res.message || res.detail || 'HTTP ' + xhr.status}\n（点一下气泡再试一次）`;
+        bubble.onclick = send;
+        resolve(false);
+      };
+      xhr.onerror = () => {
+        bubble.className = 'bubble err';
+        bubble.textContent = `${head}\n✕ 上传失败 (＞﹏＜) 后端(8000)没醒或网络断了\n（点一下气泡再试一次）`;
+        bubble.onclick = send;
+        resolve(false);
+      };
+      const form = new FormData();
+      form.append('file', file);
+      xhr.send(form);
+    };
+    send();
+  });
+}
+
+$('upload-btn').onclick = () => $('file-input').click();
+$('file-input').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  if (files.length > MAX_FILES) appendMessage('tool', `一次最多 ${MAX_FILES} 个文件，先传前 ${MAX_FILES} 个哦`, 'upload');
+  for (const f of files.slice(0, MAX_FILES)) await uploadFile(f);
+});
+// ===== 引用已上传文件：＠按钮或拖入后在输入框上方生成文件卡片，点 ✕ 一键移除，发送时随 utterance 一并交给后端 =====
+let refs = [];                                       // 当前引用的文件列表（卡片们的口粮）
+const refBar = $('ref-bar');
+function renderRefs() {
+  refBar.innerHTML = '';
+  refBar.classList.toggle('show', refs.length > 0);
+  refs.forEach(name => {
+    const chip = document.createElement('span');
+    chip.className = 'ref-chip';
+    const ic = document.createElement('span');
+    ic.textContent = iconOf(name);
+    const nm = document.createElement('span');
+    nm.className = 'chip-name';
+    nm.textContent = name;
+    nm.title = name;
+    const x = document.createElement('button');
+    x.className = 'chip-x';
+    x.textContent = '✕';
+    x.title = '一键移除引用';
+    x.onclick = () => { refs = refs.filter(n => n !== name); renderRefs(); };  // 一键删除：不搞二次确认，干脆
+    chip.append(ic, nm, x);
+    refBar.appendChild(chip);
+  });
+}
+function insertRef(fileName) {
+  if (refs.includes(fileName)) { toast('已经在引用列表里啦 (¬‿¬) ' + fileName); return; }  // 同一个文件别引用两遍
+  refs.push(fileName);
+  renderRefs();
+  $('chat-input').focus();
+  toast('引用好啦 (｡•̀ᴗ-)✧ ' + fileName);
+}
+
+// ===== 拖文件到对话框：校验→上传→成功后自动插引用（复用 uploadFile 逻辑链） =====
+const chatInputArea = document.querySelector('.chat-input');
+let dragDepth = 0;  // dragenter/dragleave 会在子元素间反复横跳，用计数兜住，不然高亮闪到你眼花 (＞﹏＜)
+
+chatInputArea.addEventListener('dragenter', e => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault(); dragDepth++;
+  chatInputArea.classList.add('drag-over');
+});
+chatInputArea.addEventListener('dragover', e => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault();           // 不 preventDefault 的话，浏览器默认行为是打开文件而非上传，翻车现场
+  e.dataTransfer.dropEffect = 'copy';
+});
+chatInputArea.addEventListener('dragleave', () => {
+  if (--dragDepth <= 0) { dragDepth = 0; chatInputArea.classList.remove('drag-over'); }
+});
+chatInputArea.addEventListener('drop', async e => {
+  e.preventDefault();
+  dragDepth = 0;
+  chatInputArea.classList.remove('drag-over');
+  const files = [...(e.dataTransfer?.files || [])];
+  if (!files.length) return;
+  if (files.length > MAX_FILES) appendMessage('tool', `一次最多 ${MAX_FILES} 个文件，先传前 ${MAX_FILES} 个哦`, 'upload');
+  for (const f of files.slice(0, MAX_FILES)) {
+    const okName = f.name;
+    const passed = await uploadFile(f);   // 与 ＋ 按钮同一条逻辑链（含进度/重试/兜底）
+    if (passed) insertRef(okName);        // 上传成功才插引用，失败不插
+  }
+});
+
+// ===== 模型选择：后端自动路由说了算，前端不插手 =====
+$('chat-input').addEventListener('keydown', e => { if (e.ctrlKey && e.key==='Enter') send(); });
+
+// ===== 右栏上：今日日程（调 /schedule/today，失败用 mock）；抽成幂等函数，实时刷新怎么调都不乱 =====
+async function loadSchedule() {
+  const box = $('schedule-list');
+  const {ok, data} = await api('/schedule/today');
+  const courses = (ok && data?.code === 0)
+    ? (data.data || [])   // 后端成功：以真实课表为准，没课就显示"今日无课程"
+    : [                   // 失败（404/未登录/后端没起）：mock 兜底，保证不白屏
+      {name:'高等数学', classroom:'教南109', start_slot:1, end_slot:2, teacher:'花老师'},
+      {name:'大学英语', classroom:'教南307', start_slot:3, end_slot:4, teacher:'余老师'},
+    ];
+  box.innerHTML = courses.length ? courses.map(c=>`
+    <div class="sch-item"><div class="t">${c.name}${c.id ? `<span class="sch-del" data-id="${c.id}" data-name="${String(c.name).replace(/"/g,'&quot;')}">×</span>` : ''}</div>
+    <div class="meta">第${c.start_slot}-${c.end_slot}节 · ${c.classroom||''} ${c.teacher||''}</div></div>`).join('')
+    : '<div style="color:#999;text-align:center;padding:20px">今天没课，安心躺平～</div>';
+  // 删除按钮：悬停浮现（同文件管理器约定）；mock 兜底数据没有 id，不出按钮
+  box.querySelectorAll('.sch-del').forEach(btn => {
+    btn.onclick = e => { e.stopPropagation(); removeCourse(+btn.dataset.id, btn.dataset.name); };
+  });
+  loadMemos();   // 整体重画会把备忘录一起端掉：课表画完必须重拉备忘录，两者都往 schedule-list 写，不串行就互相覆盖，这坑很阴间 (。•́︿•̀。)
+}
+async function removeCourse(id, name) {
+  // 二次确认（项目硬约束）：课程每周循环，删的是整行，不是只删今天这一趟
+  if (!confirm(`确定删掉「${name}」吗？课程每周循环，删了所有星期都不见啦 (。•́︿•̀。)`)) return;
+  const {ok, data} = await api('/schedule/courses/' + id, { method:'DELETE' });
+  if (ok && data?.code === 0) { toast('删掉啦～' + name); loadSchedule(); }
+  else toast('删除失败 (＞﹏＜) ' + (data?.message || data?.detail || '后端未启动或登录过期'));
+}
+loadSchedule();
+// ===== 今日日程加号：自定义备忘录（落库 app.db/memo 表；接口失败降级 localStorage 不白屏） =====
+const memoBox = $('memo-box');
+let memoList = [];      // 备忘数据：后端模式 [{id,content,created_at}] / 兜底模式 [{id:0,content}]
+let memoLocal = true;   // true=localStorage 兜底模式，false=后端落库模式，两条腿走路
+function saveMemos() { localStorage.setItem('memos', JSON.stringify(memoList)); }
+
+function renderMemo(m) {
+  const div = document.createElement('div');
+  div.className = 'sch-item memo-item';
+  const t = document.createElement('div');
+  t.className = 't'; t.textContent = m.content;
+  const del = document.createElement('span');
+  del.className = 'memo-del'; del.textContent = '×';
+  del.onclick = async () => {
+    if (memoLocal) { memoList = memoList.filter(x => x !== m); saveMemos(); div.remove(); return; }
+    const {ok, data} = await api('/memo/' + m.id, { method:'DELETE' });
+    if (ok && data?.code === 0) { memoList = memoList.filter(x => x.id !== m.id); div.remove(); }
+    else toast('删除失败 (＞﹏＜) ' + (data.message || '后端未启动或登录过期'));
+  };
+  t.appendChild(del);
+  div.appendChild(t);
+  $('schedule-list').appendChild(div);
+}
+
+async function loadMemos() {
+  const {ok, data} = await api('/memo/');
+  if (ok && data?.code === 0) {
+    memoLocal = false;
+    memoList = data.data || [];
+  } else {
+    // 后端没起/401/token 过期：退回上次的本地数据，页面照常营业
+    memoLocal = true;
+        let savedMemos = [];
+    try { savedMemos = JSON.parse(localStorage.getItem('memos') || '[]') || []; } catch {}
+    memoList = savedMemos.map(x => typeof x === 'string' ? {id:0, content:x} : x);
+  }
+  document.querySelectorAll('#schedule-list .memo-item').forEach(el => el.remove());   // 只清备忘条目再重画：同一容器里混着课表卡片，整体清空会把课表也端走
+  memoList.forEach(renderMemo);
+}
+
+async function addMemo() {
+  const input = $('memo-input'); const text = input.value.trim();
+  if (!text) return;
+  if (memoLocal) {
+    const m = {id:0, content:text};
+    memoList.push(m); saveMemos(); renderMemo(m);
+  } else {
+    const {ok, data} = await api('/memo/', { method:'POST', body: JSON.stringify({ content: text }) });
+    if (ok && data?.code === 0) { memoList.push(data.data); renderMemo(data.data); }
+    else { toast('添加失败 (＞﹏＜) ' + (data.message || data.detail || '后端未启动')); return; }
+  }
+  input.value = ''; memoBox.classList.remove('show');
+}
+
+$('add-memo-btn').onclick = () => { memoBox.classList.toggle('show'); $('memo-input').focus(); };
+$('memo-input').addEventListener('keydown', e => { if (e.key === 'Enter') addMemo(); });
+$('memo-confirm').onclick = addMemo;
+// ===== 右栏下：技能 & MCP（对照 plan.md 的 skill/ 与 MCP/，名册如下） =====
+const skills = [
+  {name:'search', desc:'查询课表、提醒等用户数据'},
+  {name:'web_search', desc:'网络搜索:查询最新消息等'},
+  {name:'system', desc:'日程写入、提醒设置等系统操作'},
+  {name:'gpa', desc:'根据成绩与学分计算 GPA'},
+  {name:'review', desc:'生成复习计划'},
+];
+const mcps = [
+  {name:'mcp_map', desc:'高德地图：位置、路径、导航'},
+  {name:'mcp_weather', desc:'天气查询：课前出行建议'},
+];
+// ===== 斜杠菜单：/ 一敲就呼出技能与 MCP =====
+const menu = $('slash-menu'), chatInput = $('chat-input');
+const allCmds = [
+  ...skills.map(s => ({name:s.name, desc:s.desc, type:'技能'})),
+  ...mcps.map(m => ({name:m.name, desc:m.desc, type:'MCP'})),
+];
+let slashOn = false, hlIndex = 0, flatCmds = [], flatItems = [];
+
+const closeSlash = () => { menu.classList.remove('show'); slashOn = false; };
+
+function pickCmd(c) {
+  chatInput.value = '/' + c.name + ' ' + chatInput.value.replace(/^\/\S*\s*/, '');
+  closeSlash(); chatInput.focus();
+}
+
+function updateHl() {
+  flatItems.forEach((el,i) => el.classList.toggle('hl', i===hlIndex));
+  flatItems[hlIndex]?.scrollIntoView({block:'nearest'});
+}
+
+function showSlash(hits) {
+  menu.innerHTML = '';
+  ['技能','MCP'].forEach(type => {
+    const arr = hits.filter(c => c.type===type);
+    if (!arr.length) return;
+    const g = document.createElement('div'); g.className='slash-group';
+    g.textContent = type==='技能' ? '技能 Skill' : 'MCP 服务器';
+    menu.appendChild(g);
+    arr.forEach(c => {
+      const item = document.createElement('div'); item.className='slash-item';
+      const n = document.createElement('div'); n.className='name'; n.textContent = '/' + c.name;
+      const d = document.createElement('div'); d.className='desc'; d.textContent = c.desc;
+      item.append(n, d);
+      item.onclick = () => pickCmd(c);
+      menu.appendChild(item);
+      flatCmds.push(c); flatItems.push(item);
+    });
+  });
+  hlIndex = 0; updateHl();
+  menu.classList.add('show'); slashOn = true;
+}
+
+chatInput.addEventListener('input', () => {
+  flatCmds = []; flatItems = [];
+  const v = chatInput.value;
+  if (!v.startsWith('/')) { closeSlash(); return; }
+  const q = v.slice(1).split(/\s/)[0].toLowerCase();
+  const hits = allCmds.filter(c => c.name.includes(q) || c.desc.toLowerCase().includes(q));
+  hits.length ? showSlash(hits) : closeSlash();
+});
+
+chatInput.addEventListener('keydown', e => {
+  if (!slashOn) return;
+  if (e.key==='Escape') closeSlash();
+  else if (e.key==='ArrowDown') { e.preventDefault(); hlIndex=(hlIndex+1)%flatItems.length; updateHl(); }
+  else if (e.key==='ArrowUp') { e.preventDefault(); hlIndex=(hlIndex-1+flatItems.length)%flatItems.length; updateHl(); }
+  else if (e.key==='Enter') { e.preventDefault(); pickCmd(flatCmds[hlIndex]); }
+});
+// ===== 提醒面板（落库 app.db/reminder 表；接口失败降级 localStorage，绝不白屏） =====
+const reminderBox = $('reminder-box');
+let reminderList = [];   // 后端模式 [{id,reminder_type,reminder_time,is_done}] / 兜底模式 [{id:0,...}]，同备忘录一个套路
+let reminderLocal = true;
+function saveReminders() { localStorage.setItem('reminders', JSON.stringify(reminderList)); }
+function renderReminder(r) {
+  const div = document.createElement('div');
+  div.className = 'sch-item reminder-item';
+  const t = document.createElement('div');
+  t.className = 't'; t.textContent = r.reminder_type;
+  // ICS 导出：把这条提醒塞进系统日历（导入后日历 App 会在事件前至少 5 分钟响铃）
+  if (!reminderLocal && r.id && r.reminder_time) {
+    const ics = document.createElement('span');
+    ics.className = 'memo-del'; ics.textContent = '📅'; ics.style.opacity = '.55'; ics.title = '导出为 ICS 日历文件';
+    ics.onclick = async e => {
+      e.stopPropagation();
+      await downloadIcs('/reminder/' + r.id + '/ics', 'reminder-' + r.id + '.ics');
+    };
+    t.appendChild(ics);
+  }
+  const del = document.createElement('span');
+  del.className = 'memo-del'; del.textContent = '×';
+  del.onclick = async () => {
+    if (reminderLocal) { reminderList = reminderList.filter(x => x !== r); saveReminders(); div.remove(); return; }
+    const {ok, data} = await api('/reminder/' + r.id, { method:'DELETE' });
+    if (ok && data?.code === 0) { reminderList = reminderList.filter(x => x.id !== r.id); div.remove(); }
+    else toast('删除失败 (＞﹏＜) ' + (data.message || '后端未启动或登录过期'));
+  };
+  t.appendChild(del);
+  div.appendChild(t);
+  if (r.reminder_time) { const meta = document.createElement('div'); meta.className='time'; meta.textContent='⏰ ' + r.reminder_time; div.appendChild(meta); }
+  $('reminder-list').appendChild(div);
+}
+async function loadReminders() {
+  const {ok, data} = await api('/reminder/get');
+  if (ok && data?.code === 0) {
+    reminderLocal = false;
+    reminderList = data.data?.reminders || [];
+  } else {
+    // 后端没起/401/token 过期：退回上次的本地数据，页面照常营业
+    reminderLocal = true;
+       let savedRems = [];
+    try { savedRems = JSON.parse(localStorage.getItem('reminders') || '[]') || []; } catch {}
+    reminderList = savedRems.map(x => typeof x === 'string'
+      ? {id:0, reminder_type:x, reminder_time:''}
+      : {id:0, reminder_type:x.reminder_type || x.text || '', reminder_time:x.reminder_time || x.time || ''});
+  }
+  $('reminder-list').innerHTML = '';   // 清空重画：本函数会被对话后/轮询反复叫醒，必须幂等
+  reminderList.forEach(renderReminder);
+}
+async function addReminder() {
+  const input = $('reminder-input'); const text = input.value.trim();
+  if (!text) return;
+  const time = $('reminder-time').value;
+  if (reminderLocal) {
+    const r = {id:0, reminder_type:text, reminder_time:time, is_done:0};
+    reminderList.push(r); saveReminders(); renderReminder(r);
+  } else {
+    const {ok, data} = await api('/reminder/set', { method:'POST', body: JSON.stringify({ reminder_type: text, reminder_time: time }) });
+    if (ok && data?.code === 0) {
+      reminderList.push(data.data); renderReminder(data.data);
+      // 带时间的提醒落库成功 → 自动下载 ICS 日历文件（没设时间导不出事件，识相静默跳过）
+      if (time && data.data?.id) downloadIcs('/reminder/' + data.data.id + '/ics', 'reminder-' + data.data.id + '.ics',
+        '日历文件自动下载好啦～用系统日历打开（双击文件或在日历App里导入），到点前至少5分钟会响铃哦');
+    }
+    else { toast('添加失败 (＞﹏＜) ' + (data.message || data.detail || '后端未启动')); return; }
+  }
+  input.value = ''; $('reminder-time').value = '';
+  reminderBox.classList.remove('show');
+}
+$('add-reminder-btn').onclick = () => { reminderBox.classList.toggle('show'); $('reminder-input').focus(); };
+$('reminder-input').addEventListener('keydown', e => { if (e.key === 'Enter') addReminder(); });
+$('reminder-confirm').onclick = addReminder;
+loadReminders();
+
+// ===== ICS 日历导出：单个提醒 📅 / 全部打包 ⬇ / 课表订阅 📅 =====
+// 下载 .ics 必须带 Bearer 头（浏览器直开链接不会带 Authorization），只好用 fetch+blob 落盘
+async function downloadIcs(path, filename, tip) {
+  try {
+    const res = await fetch(path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+    if (!res.ok) { toast('导出失败 (＞﹏＜) ' + (res.status === 401 ? '登录过期' : 'HTTP ' + res.status)); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast(tip || ('日历文件到手啦～' + filename + '，打开导入系统日历就行（会提前至少5分钟提醒哦）'));
+  } catch { toast('导出失败 (＞﹏＜) 后端没醒或网络异常'); }
+}
+$('reminder-ics-all').onclick = () => downloadIcs('/reminder/all/ics', 'anda-reminders.ics');
+
+$('ics-subscribe-btn').onclick = async () => {
+  // 课表订阅：webcal 链接交给系统唤起日历 App；https 链接复制兜底（手动"添加订阅日历"粘贴）
+  const {ok, data} = await api('/schedule/ics/token');
+  const info = ok && data?.code === 0 ? data.data : null;
+  if (!info) { toast('订阅链接没拿到 (＞﹏＜) ' + (data?.message || data?.detail || '后端未启动')); return; }
+  try { await navigator.clipboard.writeText(info.https_url); } catch {}
+  const go = confirm('课程表订阅（每周自动同步）\n\n'
+    + 'webcal 链接（点击确定自动唤起日历App）：\n' + info.webcal_url + '\n\n'
+    + 'https 链接（已复制到剪贴板，可在日历App"添加订阅日历"手动粘贴）：\n' + info.https_url + '\n\n'
+    + '提示：改密码后订阅链接会失效，得重新订阅哦。确定=用 webcal 链接唤起日历App');
+  if (go) location.href = info.webcal_url;
+};
+
+// ===== 主动提醒：30s 轮询到点提醒；页面重新可见/聚焦时立刻补查（抵消浏览器后台节流，浏览器的心思你别猜 (¬‿¬)） =====
+const firedReminders = new Set();   // 本轮会话内已弹过的 id，不重复打扰用户
+
+// 提醒音效：Web Audio 现场合成"叮-咚"，无需音频文件；浏览器自动播放策略要求先有用户手势，首次点击/按键时解锁（规矩真多 (。•́︿•̀。)）
+let audioCtx = null;
+const requestNotify = () => { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {} };
+const unlockAudio = () => { try { audioCtx && audioCtx.resume(); } catch {} requestNotify(); };   // 顺带申请系统通知权限（浏览器要求用户手势才弹授权框）
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+function playDing() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    [880, 1174.7].forEach((freq, i) => {   // 两声：叮（A5）→ 咚（D6）
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const t0 = now + i * 0.28;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t0); osc.stop(t0 + 0.3);
+    });
+  } catch {}
+}
+
+// 系统级通知：浏览器最小化/在后台时，Windows 右下角也能弹提醒（localhost 属安全上下文，可直接用 Notification）
+let notifyHintShown = false;   // 被拒绝的提示每次会话只弹一次，不啰嗦
+function notifySystem(r) {
+  try {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'denied') {
+      if (!notifyHintShown) {
+        notifyHintShown = true;
+        toast('系统通知还没授权呢 (´･ω･`) 点地址栏右侧的图标允许"通知"，浏览器最小化也能弹 Windows 提醒', 6000);
+      }
+      return;
+    }
+    if (Notification.permission !== 'granted') return;   // 'default'：首次手势还没发生，下一轮再试
+    const n = new Notification('⏰ 安答提醒', {
+      body: r.reminder_type + (r.reminder_time ? '（' + r.reminder_time + '）' : ''),
+      tag: 'reminder-' + r.id,   // 同一条提醒重复触发时替换旧通知，不堆叠
+    });
+    n.onclick = () => { window.focus(); n.close(); };   // 点通知直接跳回页面
+  } catch {}
+}
+
+async function pollDue() {
+  const {ok, data} = await api('/reminder/due');
+  if (!ok || data?.code !== 0) return;   // 静默失败：轮询挂了不影响页面，下一轮再试
+  loadSchedule();    // 顺带同步今日课表与备忘录（loadSchedule 画完会链式重拉 loadMemos）
+  loadReminders();   // 顺带同步右栏提醒列表：AI 在对话里加的、别处改的，最多 30s 内反映出来
+  (data.data || []).forEach(r => {
+    if (firedReminders.has(r.id)) return;
+    const isLesson = String(r.id).startsWith('c-');   // 后端合成的课前提醒（c-日期-课id，仅在课前10分钟窗口返回）
+    if (isLesson) {
+      // 双保险：课前提醒过期不弹——错过就错过（网页版定位如此，系统日历版负责"错不过"）
+      const hm = r.reminder_time || '';
+      if (!/^\d{1,2}:\d{2}$/.test(hm)) return;
+      const [hh, mm] = hm.split(':').map(Number);
+      const d = new Date();
+      const at = hh * 60 + mm, nowMin = d.getHours() * 60 + d.getMinutes();
+      if (nowMin < at - 10 || nowMin > at) return;
+    }
+    firedReminders.add(r.id);
+    playDing();   // 先出声：toast 只有几秒，没声音一晃就错过了
+    notifySystem(r);   // 系统级通知：窗口不在前台时靠它到点弹
+    toast((isLesson ? '📚 课前提醒（还有10分钟上课）：' : '⏰ 时间到啦：') + r.reminder_type
+      + (r.reminder_time ? '（' + r.reminder_time + '）' : ''), 8000);
+  });
+}
+pollDue();
+setInterval(pollDue, 30000);   // 30s 一次：提醒最多晚 30s 到
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollDue(); });   // 切回标签页立即补查
+window.addEventListener('focus', pollDue);   // 窗口重新获得焦点立即补查
+
+// 初始化：开工 (๑•̀ㅂ•́)و✧
+renderHistory();
+// 初始化时选第一个对话垫场，没有就开新坑
+if (history.length) selectChat(history[0].id); else newChat();
+
+// ===== 聊天记录跨设备同步：登录后以服务端为准（换浏览器/换设备能看到完整记录） =====
+(async () => {
+  if (!token) return;
+  try {
+    const res = await fetch('/agent/history', { headers:{ 'Authorization':'Bearer '+token } });
+    if (!res.ok) return;
+    const r = await res.json();
+    if (r.code !== 0 || !Array.isArray(r.data) || !r.data.length) return;
+    // 云端有记录：以云端为准覆盖本地，顺带清掉同浏览器换账号时的残留
+    history = r.data;
+    localStorage.setItem('agent_history', JSON.stringify(history));
+    if (history.some(x => x.id === currentChatId)) {
+      selectChat(currentChatId);            // 当前对话云端也有 → 用云端内容重放
+    } else {
+      currentChatId = null;
+      $('chat-messages').innerHTML = '';
+      renderHistory();
+    }
+  } catch { /* 后端不可达：继续用本地缓存垫着 */ }
+})();
+
+// ===== 上报当前位置（导航工具依赖 /nav/location，后端缓存30分钟） =====
+// 浏览器首次会弹定位授权；拒绝也不影响其他功能，只是对话问"怎么去XX"时会提示先点 📍 按钮
+let locating = false;   // 防抖：定位进行中不重复触发，安答不抢跑
+async function reportLocation(manual = false) {
+  if (!navigator.geolocation) { if (manual) toast('浏览器不支持定位'); return; }
+  if (locating) return;
+  locating = true;
+  if (manual) toast('正在获取定位…');
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    locating = false;
+    try {
+      const { ok } = await api('/nav/location', { method: 'POST',
+        body: JSON.stringify({ lng: pos.coords.longitude, lat: pos.coords.latitude }) });
+      if (manual) toast(ok ? '定位成功！现在可以问"怎么去逸夫楼"啦~' : '定位上报失败，请重试');
+    } catch { if (manual) toast('定位上报失败，请确认后端已启动'); }
+  }, (err) => {
+    locating = false;
+    // err.code: 1=权限被拒 2=拿不到位置 3=超时
+    if (manual) toast(err.code === 1 ? '定位被拒绝：请在浏览器地址栏允许位置权限' : '定位失败，请重试');
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+}
+$('loc-btn').addEventListener('click', () => reportLocation(true));   // 手动定位按钮：不想干等就自己戳一下
+reportLocation();   // 页面加载时静默试一次：授权过就直接上报，免得多此一点 (๑•̀ㅂ•́)و✧
+</script>
+</body>
+</html>

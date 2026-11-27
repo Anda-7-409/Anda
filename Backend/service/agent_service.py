@@ -235,7 +235,7 @@ def _build_ref_block(user: User, refs) -> str:
     return "\n\n".join(parts)
 
 
-def _build_user_block(db: Session, user_id: int) -> str:
+def _build_user_block(db: Session, user_id: int, include_schedule: bool = True) -> str:
     # 用户实时数据快照：今日课表 + 未完成提醒，随每条消息注入上下文。
     # 为什么：模型不发起工具调用也能答"今天有什么课/下午有空吗"，省一轮 FC 延迟，
     # 离线兜底（关键词链）时模型同样能看到数据；写操作仍走工具，读快照只是参考。
@@ -244,6 +244,8 @@ def _build_user_block(db: Session, user_id: int) -> str:
         courses = schedule_service.today_courses(db, user_id).get("data") or []
     except Exception:
         courses = []
+    if not include_schedule:
+        courses = []   # 读图场景下只留提醒，今日课表快照不能冒充图片识别结果
     try:
         reminders = [r for r in (reminder_service.get_reminders(db, user_id)
                                  .get("data") or {}).get("reminders", []) if not r["is_done"]]
@@ -262,14 +264,16 @@ def _build_user_block(db: Session, user_id: int) -> str:
         lines.append("【未完成提醒】\n" + "\n".join(rows))
     if not lines:
         return ""
-    return ("以下是该用户当前的个人数据快照（只读参考，可直接引用回答；"
+    return ("以下是该用户数据库中已有的个人数据快照（只读参考；若本次上传了图片，"
+            "图片内容只以 image_understand 工具返回为准，禁止把这份快照当作图片识别结果；"
             "增删改仍需调用对应工具）：\n" + "\n\n".join(lines))
 
 
 def chat(db: Session, user: User, utterance: str, context=None, refs=None, chat_id=None) -> dict:
     if not utterance or not utterance.strip():
         return {"ok": False, "message": "内容不能为空哦 (。•́︿•̀。) 想聊点什么呀？"}
-    user_block = _build_user_block(db, user.id)
+    image_mode = orchestrator._need_forced_image(refs, utterance, [])
+    user_block = _build_user_block(db, user.id, include_schedule=not image_mode)
     ref_block = _build_ref_block(user, refs)
     if user_block:
         ref_block = f"{user_block}\n\n{ref_block}" if ref_block else user_block
@@ -283,7 +287,8 @@ def chat(db: Session, user: User, utterance: str, context=None, refs=None, chat_
 
 def chat_stream(db: Session, user: User, utterance: str, refs=None, chat_id=None):
     # 流式对话：与 chat() 同一套 ref_block/记忆逻辑；消息实时落库 app.db/chat_message
-    user_block = _build_user_block(db, user.id)
+    image_mode = orchestrator._need_forced_image(refs, utterance, [])
+    user_block = _build_user_block(db, user.id, include_schedule=not image_mode)
     ref_block = _build_ref_block(user, refs)
     if user_block:
         ref_block = f"{user_block}\n\n{ref_block}" if ref_block else user_block

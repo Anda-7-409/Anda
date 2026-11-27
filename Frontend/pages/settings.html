@@ -430,6 +430,21 @@
         </div>
     </dialog>
 
+    <dialog class="form-dialog" id="course-delete-dialog" aria-labelledby="course-delete-title">
+        <div class="dialog-head">
+            <h3 id="course-delete-title">确认删除课程</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <div class="modal-tip" id="course-delete-tip"></div>
+            <div class="modal-msg" id="course-delete-msg"></div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="course-delete-cancel">取消</button>
+                <button type="button" class="btn btn-danger btn-small" id="course-delete-confirm">确认删除</button>
+            </div>
+        </div>
+    </dialog>
+
     <dialog class="form-dialog" id="tool-dialog" aria-labelledby="tool-dialog-title">
         <div class="dialog-head">
             <h3 id="tool-dialog-title">新增自定义技能</h3>
@@ -1357,6 +1372,7 @@
         // ---- 课表设置：手动增删改课程 ----
         const WEEK_LABELS = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
         let editingCourseId = null;
+        let pendingDeleteCourseId = null;
         let courseCache = [];
         let scheduleConfig = null;
 
@@ -1588,6 +1604,47 @@
             }
         });
 
+        function openCourseDeleteDialog(course) {
+            pendingDeleteCourseId = course.id;
+            $('course-delete-tip').textContent =
+                `确定删除「${course.name}」吗？课程每周循环，删了所有星期都不见啦。`;
+            $('course-delete-msg').textContent = '';
+            openDialog('course-delete-dialog');
+        }
+
+        $('course-delete-cancel').addEventListener('click', () => {
+            pendingDeleteCourseId = null;
+            closeDialog('course-delete-dialog');
+        });
+
+        $('course-delete-dialog').addEventListener('close', () => { pendingDeleteCourseId = null; });
+
+        $('course-delete-confirm').addEventListener('click', async () => {
+            const id = pendingDeleteCourseId;
+            if (!id) return;
+            const btn = $('course-delete-confirm');
+            btn.disabled = true;
+            btn.textContent = '删除中…';
+            try {
+                const res = await api(`/schedule/courses/${id}`, { method: 'DELETE' });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    if (res.status === 404) await loadCourses();   // 已被别处删掉：刷新列表保持一致
+                    $('course-delete-msg').textContent = res.data.message || '删除失败，请稍后再试';
+                    return;
+                }
+                closeDialog('course-delete-dialog');
+                if (editingCourseId === id) resetCourseForm();
+                await loadCourses();
+                showScheduleMsg('课程已删除', true);
+            } catch {
+                $('course-delete-msg').textContent = '网络开小差啦，请稍后再试';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '确认删除';
+            }
+        });
+
         $('course-list').addEventListener('click', async e => {
             const emptyCell = e.target.closest('[data-cell-day]');
             if (emptyCell) {
@@ -1608,20 +1665,7 @@
             if (!delBtn) return;
             const id = Number(delBtn.dataset.courseDel);
             const course = courseCache.find(c => c.id === id);
-            if (!course || !confirm(`确定删除「${course.name}」吗？课程每周循环，删了所有星期都不见啦。`)) return;
-            try {
-                const res = await api(`/schedule/courses/${id}`, { method: 'DELETE' });
-                if (handleAuthFailure(res.status)) return;
-                if (!res.ok || res.data.code !== 0) {
-                    showScheduleMsg(res.data.message || '删除失败');
-                    return;
-                }
-                if (editingCourseId === id) resetCourseForm();
-                await loadCourses();
-                showScheduleMsg('课程已删除', true);
-            } catch {
-                showScheduleMsg('网络开小差啦，请稍后再试');
-            }
+            if (course) openCourseDeleteDialog(course);
         });
 
         loadProfile();

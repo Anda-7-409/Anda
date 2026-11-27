@@ -5,6 +5,9 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 33 | 2026-11-27 | Termux 精简版移除 `Backend/test/` 后，设置页路由导入报 `ModuleNotFoundError: No module named 'Backend.test'` | 【已解决】 | [E33](#e33-2026-11-27--termux-精简版移除-backendtest-后导入失败已解决) |
+| 32 | 2026-11-27 | 设置页课表“删”按钮无反应，删除请求根本没发出 | 【已解决】 | [E32](#e32-2026-11-27--课表删除按钮无反应已解决) |
+| 31 | 2026-11-27 | 图片写课表时模型只列星期五课程，把今日课表快照当成图片识别结果 | 【已解决】 | [E31](#e31-2026-11-27--误把今日课表快照当作图片识别结果已解决) |
 | 30 | 2026-11-27 | 引用图片后未调用 image_understand，模型追问用户而非读图写课表 | 【已解决】 | [E30](#e30-2026-11-27--引用图片未触发图片理解已解决) |
 | 29 | 2026-11-27 | 课表单节分组 `12` 解析失败，渲染时解包报 ValueError | 【已解决】 | [E29](#e29-2026-11-27--课表单节分组解析失败已解决) |
 | 28 | 2026-11-27 | 设置页 `<dialog>` 弹窗未居中，贴在视口左上角 | 【已解决】 | [E28](#e28-2026-11-27--form-dialog-弹窗未居中已解决) |
@@ -35,6 +38,50 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E33：2026-11-27 · Termux 精简版移除 Backend/test 后导入失败【已解决】
+
+**现象**：在 `termux/` 精简目录执行 `from Backend.app import app` 报 `ModuleNotFoundError: No module named 'Backend.test'`，服务完全无法启动。
+
+**根因**：`Backend/routes/settings.py` 顶部写死 `from Backend.test.test_model_ability import ABILITIES, stream_test`；该脚本又依赖 `test/` 下的题库、用例、`judge.py` 与实测 CSV。精简版按计划剔除了 `Backend/test/` 与 `test/`，导入链断裂。
+
+**解决**：termux 版 `settings.py` 内联 `ABILITIES` 常量，`ability_test` 接口改为返回 SSE `error` 事件提示「Termux 精简版未内置能力测试题库」；前端设置页对应入口改为不可点击的说明文字。其余设置功能与模型权重填写不受影响。
+
+**验证**：重新导入成功（15 条路由 + 静态挂载）；TestClient 验证首页、静态资源、`/health`、`/docs` 均返回 200。
+
+---
+
+## E32：2026-11-27 · 课表删除按钮无反应【已解决】
+
+**现象**：设置页课表卡片里点课程卡片上的“删”，没有任何确认提示，课程也不会消失。
+
+**根因**：`Frontend/pages/settings.html` 的删除分支使用浏览器原生 `confirm()` 做二次确认。内嵌/受限浏览器环境里原生 `confirm()` 可能被拦截或静默返回 false，于是 `if (!course || !confirm(...)) return;` 直接返回，`api('/schedule/courses/{id}', {method:'DELETE'})` 根本没发出。后端 `DELETE` 接口本身正常（TestClient 端到端验证新增→修改→删除均返回 `code=0`）。
+
+**解决**：
+
+- 新增页面内确认弹窗 `#course-delete-dialog`，点“删”只打开弹窗，不再依赖原生 `confirm()`；
+- 确认按钮才真正发 `DELETE`，期间禁用并显示“删除中…”；
+- 失败原因在弹窗内显示，404 时自动刷新课表；成功后重置编辑态、重新加载表格并提示成功。
+
+**验证**：设置页内联 JavaScript `node --check` 通过；课表删除分支已无 `confirm(` 调用（仅自定义技能删除仍保留原生确认，不在本次范围）。
+
+---
+
+## E31：2026-11-27 · 误把今日课表快照当作图片识别结果【已解决】
+
+**现象**：用户上传整周课表图片并要求重新添加，模型的思考与回答只围绕星期五三门课（人工智能基础、军事理论、专业导论），还反复问“是不是只加周五”“要不要补其他天”，没有按图片里的全部星期写课表。
+
+**根因**：`Backend/service/agent_service.py` 的 `_build_user_block()` 每条消息都会注入 `【今日课表（星期五）】`，且其中的课程与教室和图片识别内容高度重合。模型把这份数据库快照当成了 `image_understand` 的返回结果，于是只看到星期五一天。原图片结果回填用的又是通用“工具执行结果”提示词，没有声明唯一可信来源，也没有要求逐周逐节写入。
+
+**解决**：
+
+- `_build_user_block()` 增加 `include_schedule`，读图场景不注入今日课表；普通场景的快照提示词明确标注“数据库旧数据，图片内容只以 image_understand 返回为准”。
+- 新增 `orchestrator.image_result_block`：声明本次图片识别结果为唯一可信来源，禁止用今日快照代替、禁止只取一天，并要求把所有星期/节次/课程逐一调用 `schedule_add`。
+- 编排器图片预读改用该专用提示词回填。
+
+**验证**：临时课程测试显示普通模式会注入“今日课表”，读图模式不会；真实图片引用时 `ref_block` 不含今日课表且保留图片工具说明；提示词与 Python 语法检查通过。
 
 ---
 

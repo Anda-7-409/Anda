@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账号设置 - 安答：校园AI Agent助手</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; min-height: 100vh; background: linear-gradient(135deg, #dbeafe 0%, #ede9fe 100%); background-attachment: fixed; color: #333; }
+        .container { max-width: 900px; margin: 48px auto; padding: 24px; }
+        .logo { text-align: center; font-size: 28px; font-weight: bold; color: #1a73e8; margin-bottom: 8px; }
+        .title { text-align: center; font-size: 22px; font-weight: 600; color: #333; letter-spacing: 2px; line-height: 1.3; }
+        .subtitle { text-align: center; color: #666; font-size: 14px; margin: 8px 0 24px; letter-spacing: .5px; line-height: 1.7; }
+        #msg { text-align: center; font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #msg:empty { display: none; }
+        .card { background: #fff; border-radius: 16px; padding: 22px 24px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,.8); box-shadow: 0 1px 2px rgba(26,115,232,.10), 0 4px 12px rgba(26,115,232,.10), 0 20px 40px rgba(26,115,232,.14); }
+        .card h2 { font-size: 16px; color: #222; margin-bottom: 12px; }
+        .card h3 { font-size: 14px; color: #333; margin: 18px 0 10px; }
+        .card p { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
+        .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px dashed #eef0f3; font-size: 14px; }
+        .profile-row:last-child { border-bottom: none; }
+        .profile-row span { color: #999; flex-shrink: 0; }
+        .profile-row strong { color: #333; font-weight: 600; text-align: right; word-break: break-all; }
+        .btn { padding: 10px 18px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s ease; }
+        .btn:disabled { cursor: not-allowed; opacity: .65; }
+        .btn-secondary { background: linear-gradient(135deg, #1a73e8, #6366f1); color: #fff; box-shadow: 0 4px 12px rgba(26,115,232,.28); }
+        .btn-secondary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn-danger { background: linear-gradient(135deg, #ff6b6b, #e5484d); color: #fff; box-shadow: 0 4px 12px rgba(229,72,77,.28); }
+        .btn-danger:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn-ghost { background: #f5f7fa; color: #666; }
+        .btn-ghost:hover:not(:disabled) { background: #eef0f3; }
+        .btn-small { padding: 6px 12px; font-size: 12px; }
+        .card.danger { border-color: #f5c6c6; background: linear-gradient(180deg, #fff 0%, #fff7f7 100%); }
+        .card.danger h2 { color: #c0392b; }
+        .auth-links { margin-top: 16px; text-align: center; font-size: 13px; }
+        .auth-links a { color: #1a73e8; text-decoration: none; }
+        .footer { text-align: center; color: #999; font-size: 12px; margin-top: 32px; }
+        .modal-mask { display: none; position: fixed; inset: 0; background: rgba(16,24,40,.48); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 80; align-items: center; justify-content: center; padding: 20px; }
+        .modal-mask.show { display: flex; }
+        .modal { width: min(440px, 100%); background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 24px 64px rgba(16,24,40,.32); animation: modal-pop .2s ease-out; }
+        .modal h3 { font-size: 18px; color: #c0392b; margin-bottom: 8px; }
+        .modal-tip { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 18px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; color: #333; margin-bottom: 6px; font-weight: 600; }
+        .form-group input { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; outline: none; }
+        .form-group input:focus { border-color: #e5484d; box-shadow: 0 0 0 3px rgba(229,72,77,.12); }
+        .modal-msg { min-height: 18px; font-size: 13px; color: #e53935; margin-bottom: 12px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        @keyframes modal-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+
+        .api-key-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+        .key-item label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: #333; margin-bottom: 6px; }
+        .key-item input { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; }
+        .key-item input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .configured { font-size: 11px; font-weight: 600; color: #43a047; background: #eaf7ec; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+        .configured.off { color: #999; background: #f2f4f7; }
+        .model-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+        .probe-summary { font-size: 12px; color: #888; margin-bottom: 12px; }
+        .badge.probe-ok { background: #eaf7ec; color: #43a047; }
+        .badge.probe-fail { background: #ffecec; color: #e5484d; }
+        .badge.probe-none { background: #f2f4f7; color: #999; }
+        .model-list { display: flex; flex-direction: column; gap: 10px; }
+        .model-item { border: 1px solid #eef0f3; border-radius: 12px; background: #fbfcfe; overflow: hidden; }
+        .model-item summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; font-size: 13px; list-style: none; }
+        .model-item summary::-webkit-details-marker { display: none; }
+        .model-item[open] summary { border-bottom: 1px solid #eef0f3; background: #f6f9ff; }
+        .model-id { flex: 1; font-weight: 600; color: #333; word-break: break-all; }
+        .badge { font-size: 11px; font-weight: 600; border-radius: 10px; padding: 2px 8px; white-space: nowrap; background: #e8f0fe; color: #1a73e8; }
+        .badge.custom { background: #f3e8ff; color: #722ed1; }
+        .badge.off { background: #f2f4f7; color: #999; }
+        .model-body { padding: 14px; }
+        .model-meta { font-size: 12px; color: #888; line-height: 1.8; margin-bottom: 12px; word-break: break-all; }
+        .weight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+        .weight-item { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #eef0f3; border-radius: 8px; padding: 6px 8px; font-size: 12px; color: #555; }
+        .weight-item span { flex: 1; }
+        .weight-item input { width: 70px; padding: 5px 6px; border: 1px solid #e4e7ed; border-radius: 6px; font-size: 12px; outline: none; }
+        .weight-item input:focus { border-color: #1a73e8; }
+        .model-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+        .custom-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; border-top: 1px dashed #e4e7ed; padding-top: 16px; margin-top: 18px; }
+        .custom-form .full { grid-column: 1 / -1; }
+        .custom-form input { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; }
+        .custom-form input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        #model-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #model-msg:empty { display: none; }
+
+        .kb-system-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid #eef0f3; border-radius: 12px; background: #fbfcfe; }
+        .kb-system-info strong { display: block; font-size: 14px; color: #333; margin-bottom: 4px; }
+        .kb-system-info span { font-size: 12px; color: #888; }
+        .kb-form { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+        .kb-form input, .kb-form textarea { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+        .kb-form input:focus, .kb-form textarea:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .kb-form textarea { min-height: 88px; resize: vertical; line-height: 1.6; }
+        .kb-entries { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .kb-entry { border: 1px solid #eef0f3; border-radius: 10px; background: #fff; padding: 10px 12px; }
+        .kb-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .kb-entry-title { font-size: 13px; font-weight: 600; color: #333; word-break: break-all; }
+        .kb-entry-content { font-size: 12px; color: #666; line-height: 1.6; white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
+        .kb-empty { font-size: 12px; color: #999; padding: 12px; border: 1px dashed #e4e7ed; border-radius: 10px; text-align: center; }
+        .course-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+        .course-form-grid input, .course-form-grid select { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+        .course-form-grid input:focus, .course-form-grid select:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .course-list { overflow-x: auto; margin-top: 14px; }
+        .schedule-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 12px; }
+        .schedule-table th, .schedule-table td { border: 1px solid #e8edf5; padding: 6px; text-align: center; vertical-align: top; }
+        .schedule-table th { background: #f6f9ff; color: #555; font-weight: 600; }
+        .schedule-table .slot-head { width: 76px; color: #888; font-weight: 400; white-space: nowrap; }
+        .schedule-table td { height: 46px; }
+        .course-chip { background: #e8f0fe; color: #1a73e8; border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; text-align: left; }
+        .course-chip:last-child { margin-bottom: 0; }
+        .course-chip-name { font-weight: 600; word-break: break-all; }
+        .course-chip-meta { color: #666; font-size: 11px; margin-top: 2px; word-break: break-all; }
+        .chip-actions { display: flex; gap: 4px; margin-top: 4px; }
+        .chip-btn { border: none; background: #fff; color: #1a73e8; border-radius: 4px; padding: 1px 5px; font-size: 11px; cursor: pointer; }
+        .chip-btn.danger { color: #e5484d; }
+        .slot-add { color: #c4c9d2; cursor: pointer; font-size: 15px; }
+        .slot-add:hover { color: #1a73e8; }
+        .schedule-options { border: 1px solid #eef0f3; border-radius: 10px; background: #fff; margin-bottom: 12px; }
+        .schedule-options > summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #1a73e8; list-style: none; }
+        .schedule-options > summary::-webkit-details-marker { display: none; }
+        .schedule-options > summary::before { content: '▸ '; }
+        .schedule-options[open] > summary::before { content: '▾ '; }
+        .schedule-options-body { padding: 0 12px 12px; }
+        .slot-time-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+        .slot-time-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
+        .slot-time-row input { width: 100%; padding: 5px 6px; border: 1px solid #e4e7ed; border-radius: 6px; font-size: 12px; }
+        .option-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+        .option-row label { font-size: 12px; color: #555; display: flex; flex-direction: column; gap: 4px; }
+        .option-row select, .option-row input[type="text"] { padding: 7px 9px; border: 1px solid #e4e7ed; border-radius: 6px; font-size: 12px; }
+        .check-row label { flex-direction: row; align-items: center; gap: 4px; }
+        #kb-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #kb-msg:empty { display: none; }
+        .tool-list { display: flex; flex-direction: column; gap: 8px; }
+        .tool-item { border: 1px solid #eef0f3; border-radius: 10px; background: #fff; padding: 10px 12px; }
+        .tool-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .tool-name { font-size: 13px; font-weight: 600; color: #333; }
+        .tool-desc { font-size: 12px; color: #777; line-height: 1.6; margin-top: 6px; }
+        .tool-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+        .tool-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; border-top: 1px dashed #e4e7ed; padding-top: 16px; margin-top: 18px; }
+        .tool-form .full { grid-column: 1 / -1; }
+        .tool-form input, .tool-form textarea, .tool-form select { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+        .tool-form input:focus, .tool-form textarea:focus, .tool-form select:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .tool-form textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
+        .tool-form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        #tool-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #tool-msg:empty { display: none; }
+
+        .section-collapsible { border: 1px solid rgba(255,255,255,.8); border-radius: 16px; background: #fff; margin: 0 0 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(26,115,232,.10), 0 4px 12px rgba(26,115,232,.10), 0 20px 40px rgba(26,115,232,.14); }
+        .section-collapsible > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; cursor: pointer; list-style: none; user-select: none; transition: background .15s ease; }
+        .section-collapsible > summary:hover { background: #f6f9ff; }
+        .section-collapsible > summary::-webkit-details-marker { display: none; }
+        .section-collapsible > summary::after { content: '＋'; font-size: 18px; color: #1a73e8; line-height: 1; }
+        .section-collapsible[open] > summary { border-bottom: 1px solid #eef0f3; background: #f6f9ff; }
+        .section-collapsible[open] > summary::after { content: '－'; }
+        .section-title { font-size: 16px; font-weight: 700; color: #222; }
+        .section-hint { font-size: 12px; color: #999; }
+        .collapsible-body { padding: 18px 24px 22px; }
+        .collapsible-body p { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
+        .collapsible-body h3 { font-size: 14px; color: #333; margin: 18px 0 10px; }
+        .card.section-collapsible { padding: 0; }
+        .card.section-collapsible > summary { padding: 16px 24px; }
+        .card.section-collapsible > .collapsible-body { padding: 16px 24px 20px; }
+        .card.danger .section-title { color: #c0392b; }
+        .section-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+
+        .form-dialog { position: fixed; inset: 0; margin: auto; border: none; border-radius: 16px; padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-shadow: 0 24px 64px rgba(16,24,40,.28); }
+        .form-dialog::backdrop { background: rgba(16,24,40,.46); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        .dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #fff; border-bottom: 1px solid #eef0f3; }
+        .dialog-head h3 { font-size: 16px; color: #222; }
+        .dialog-close { border: none; background: #f5f7fa; color: #666; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+        .dialog-close:hover { background: #eef0f3; }
+        .dialog-form { padding: 18px 20px 20px; margin: 0; border-top: none; }
+        .dialog-form .full { grid-column: 1 / -1; }
+        .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+        .dialog-tip { font-size: 12px; color: #999; line-height: 1.6; }
+        .ability-test-link { display: inline-block; font-size: 12px; color: #1a73e8; cursor: pointer; text-decoration: none; margin-top: -4px; }
+        .ability-test-link:hover { text-decoration: underline; }
+        .ability-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; }
+        .ability-option { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #444; background: #fbfcfe; border: 1px solid #eef0f3; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+        .ability-option input { width: auto; }
+        .ability-progress { font-size: 13px; line-height: 1.7; color: #555; background: #f6f9ff; border-radius: 8px; padding: 10px 12px; min-height: 40px; margin: 10px 0; }
+        .ability-progress.error { background: #fff1f1; color: #c0392b; }
+        .ability-progress.ok { background: #eaf7ec; color: #2e7d32; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">安 答</div>
+        <div class="title">设置</div>
+        <div class="subtitle">管理账号、模型与登录状态～</div>
+        <div id="msg"></div>
+
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">账号信息</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <div class="profile-row"><span>用户名</span><strong id="profile-username">读取中…</strong></div>
+                <div class="profile-row"><span>邮箱</span><strong id="profile-email">读取中…</strong></div>
+            </div>
+        </details>
+
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">模型配置</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>可禁用内置模型、填写自己的 API Key、添加 OpenAI 兼容的自定义模型，并调整每个模型的能力权重。所有配置<strong>仅对当前账号生效</strong>，保存在服务端用户配置中；API Key 不会在页面回显。首次保存配置时会自动检测一次模型可用性，之后只在你点击“模型可用性检测”时重新检测。</p>
+                <div id="model-msg"></div>
+
+                <h3>个人 API Key 配置（仅本账号生效）</h3>
+                <div class="api-key-grid" id="api-key-list"></div>
+
+                <h3>模型列表与能力权重</h3>
+                <div class="model-toolbar">
+                    <button type="button" class="btn btn-ghost btn-small" id="model-reload">重新读取</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="model-probe">模型可用性检测</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="model-add">添加模型</button>
+                    <button type="button" class="btn btn-secondary btn-small" id="model-save">保存模型配置</button>
+                </div>
+                <div class="probe-summary" id="probe-summary"></div>
+                <div class="model-list" id="model-list"></div>
+            </div>
+        </details>
+
+        <details class="card section-collapsible" id="tools-section">
+            <summary>
+                <span class="section-title">技能工具管理</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>默认技能可按账号启用或禁用；自定义技能通过 HTTP 请求调用，安答会把任务文本作为 task 参数发送。所有设置仅对当前账号生效。</p>
+                <div id="tool-msg"></div>
+
+                <div class="section-toolbar">
+                    <button type="button" class="btn btn-secondary btn-small" id="tool-add">添加技能</button>
+                </div>
+
+                <h3>默认技能</h3>
+                <div class="tool-list" id="default-tool-list"></div>
+
+                <h3>自定义技能</h3>
+                <div class="tool-list" id="custom-tool-list"></div>
+            </div>
+        </details>
+
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">知识库管理</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>安工大知识库可随时启用或禁用；自建知识库只属于当前账号。新增条目会自动生成向量，安答回答校园与个人知识问题时会自动检索。</p>
+                <div id="kb-msg"></div>
+
+                <h3>系统知识库</h3>
+                <div class="kb-system-row">
+                    <div class="kb-system-info">
+                        <strong>安工大知识库</strong>
+                        <span id="kb-system-status">读取中…</span>
+                    </div>
+                    <button type="button" class="btn btn-small btn-ghost" id="kb-system-toggle">切换中…</button>
+                </div>
+
+                <h3>我的知识库</h3>
+                <form class="kb-form" id="kb-entry-form">
+                    <input type="text" id="kb-title" placeholder="条目标题，如：我的实验室注意事项" maxlength="128" required>
+                    <textarea id="kb-content" placeholder="输入这条知识的具体内容，安答会把它纳入个人知识库检索" maxlength="5000" required></textarea>
+                    <div>
+                        <button type="submit" class="btn btn-secondary btn-small">添加到个人知识库</button>
+                        <span class="configured off" style="margin-left:8px;">仅当前账号可见</span>
+                    </div>
+                </form>
+                <div class="kb-entries" id="kb-entry-list"></div>
+            </div>
+        </details>
+
+        <details class="card section-collapsible" id="schedule-section">
+            <summary>
+                <span class="section-title">课表设置</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>表格展示一周课表：从左到右为周一至周日，从上到下为第 1~12 节。点击课程卡片可编辑/删除，点击空格可直接预填星期与节次；改动会同步到工作台、对话查询与日历订阅。</p>
+                <div id="schedule-msg"></div>
+                <details class="schedule-options">
+                    <summary>显示设置（作息时间 / 节次分组 / 显示内容）</summary>
+                    <div class="schedule-options-body">
+                        <div class="dialog-tip">默认：1至2节 8:00-9:35，3至4节 10:00-11:35，5至6节 14:00-15:35，7至8节 16:00-17:35，9至11节 18:30-21:00，12节 21:05-21:35。</div>
+                        <div class="slot-time-grid" id="slot-time-grid"></div>
+                        <div class="option-row">
+                            <label>节次分组
+                                <select id="group-mode">
+                                    <option value="preset">默认分组（1-2/3-4/5-6/7-8/9-11/12）</option>
+                                    <option value="1">每 1 节一组</option>
+                                    <option value="2">每 2 节一组</option>
+                                    <option value="3">每 3 节一组</option>
+                                    <option value="4">每 4 节一组</option>
+                                    <option value="custom">自定义</option>
+                                </select>
+                            </label>
+                            <label>自定义分组（选“自定义”时生效）
+                                <input type="text" id="custom-groups" placeholder="1-2,3-4,5-7,8-12">
+                            </label>
+                        </div>
+                        <div class="option-row check-row">
+                            <label><input type="checkbox" id="disp-slot" checked> 显示节次</label>
+                            <label><input type="checkbox" id="disp-time" checked> 显示时间段</label>
+                            <label><input type="checkbox" id="disp-teacher" checked> 显示教师</label>
+                            <label><input type="checkbox" id="disp-classroom" checked> 显示教室</label>
+                        </div>
+                        <div class="option-row">
+                            <button type="button" class="btn btn-secondary btn-small" id="schedule-config-save">保存显示设置</button>
+                            <button type="button" class="btn btn-ghost btn-small" id="schedule-config-reset">恢复默认</button>
+                        </div>
+                    </div>
+                </details>
+                <form class="kb-form" id="course-form">
+                    <div class="dialog-tip">按课表顺序填写：课程名 → 星期 → 节次；教室和教师按需补充。</div>
+                    <div class="course-form-grid">
+                        <input type="text" id="course-name" placeholder="课程名，如 高等数学" maxlength="64" required>
+                        <select id="course-weekday" aria-label="星期" required>
+                            <option value="1">周一</option><option value="2">周二</option>
+                            <option value="3">周三</option><option value="4">周四</option>
+                            <option value="5">周五</option><option value="6">周六</option>
+                            <option value="7">周日</option>
+                        </select>
+                        <input type="text" id="course-slots" placeholder="节次，如 1-2 或 3" required>
+                        <input type="text" id="course-classroom" placeholder="教室（可选）" maxlength="64">
+                        <input type="text" id="course-teacher" placeholder="教师（可选）" maxlength="32">
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-secondary btn-small" id="course-submit">添加课程</button>
+                        <button type="button" class="btn btn-ghost btn-small" id="course-cancel" hidden>取消编辑</button>
+                    </div>
+                </form>
+                <div class="course-list" id="course-list"></div>
+            </div>
+        </details>
+
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">退出登录</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>退出后需要重新登录；本机保存的对话、备忘和提醒缓存也会一并清除，避免下一位使用者看到残留数据。</p>
+                <button type="button" class="btn btn-secondary" id="logout-btn">退出登录</button>
+            </div>
+        </details>
+
+        <details class="card section-collapsible danger">
+            <summary>
+                <span class="section-title">注销账号</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>注销后账号、聊天记录、课表、备忘、提醒和云盘文件都会被永久删除，且无法恢复。请确认不再需要使用安答后再操作。</p>
+                <button type="button" class="btn btn-danger" id="delete-open">注销账号</button>
+            </div>
+        </details>
+
+        <div class="auth-links">
+            <a href="./agent_ai.html">← 返回工作台</a>
+            <a href="./docs.html">文档中心</a>
+        </div>
+        <div class="footer">
+            <div class="copyright">© 2026 安答. All rights reserved.</div>
+        </div>
+    </div>
+
+    <div class="modal-mask" id="delete-modal">
+        <div class="modal">
+            <h3>确认注销账号</h3>
+            <div class="modal-tip">这一步不可撤销。请输入账号密码，并准确输入“注销账号”完成确认。</div>
+            <form id="delete-form">
+                <div class="form-group">
+                    <label for="delete-password">账号密码</label>
+                    <input type="password" id="delete-password" placeholder="请输入当前账号密码" autocomplete="current-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="delete-confirm">确认文字</label>
+                    <input type="text" id="delete-confirm" placeholder="请输入：注销账号" autocomplete="off" required>
+                </div>
+                <div class="modal-msg" id="delete-msg"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" id="delete-cancel">再想想</button>
+                    <button type="submit" class="btn btn-danger" id="delete-submit">确认注销</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <dialog class="form-dialog" id="model-dialog" aria-labelledby="model-dialog-title">
+        <div class="dialog-head">
+            <h3 id="model-dialog-title">新增自定义模型</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <form class="custom-form dialog-form" id="custom-model-form">
+            <input type="text" id="custom-id" placeholder="模型 ID，如 my-qwen" required>
+            <input type="text" id="custom-name" placeholder="model_name，如 Qwen/Qwen3-8B">
+            <input type="text" id="custom-provider" placeholder="provider，默认 custom">
+            <input type="text" class="full" id="custom-endpoint" placeholder="https://api.example.com/v1/chat/completions" required>
+            <input type="text" id="custom-key-env" placeholder="Key 环境变量名，留空自动生成；填 - 表示无需 Key">
+            <input type="password" id="custom-key" placeholder="该模型的 API Key（可选，仅本账号保存）">
+            <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,vision:5" required>
+            <a href="javascript:;" class="ability-test-link full" id="ability-test-link" style="color:#999;cursor:default">能力测试请在电脑版进行（精简版未内置题库）</a>
+            <div class="full dialog-tip">添加到列表后仍需点击“保存模型配置”才会持久化。</div>
+            <div class="full dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" data-close-dialog>取消</button>
+                <button type="submit" class="btn btn-secondary btn-small">添加到列表</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="ability-test-dialog" aria-labelledby="ability-test-title">
+        <div class="dialog-head">
+            <h3 id="ability-test-title">测试能力水平</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <div class="dialog-tip">测试会调用上面填写的模型发起少量请求，<strong>可能消耗一些 Token</strong>（每项能力约 4 次请求，tool_use 因工具描述较长消耗更多）。结果仅用于填写能力权重，不会自动保存配置，可随时手动修改。</div>
+            <div class="ability-options" id="ability-options"></div>
+            <div class="ability-progress" id="ability-progress">尚未开始测试。</div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="ability-test-cancel">取消</button>
+                <button type="button" class="btn btn-secondary btn-small" id="ability-test-start">开始测试</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="form-dialog" id="course-delete-dialog" aria-labelledby="course-delete-title">
+        <div class="dialog-head">
+            <h3 id="course-delete-title">确认删除课程</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <div class="modal-tip" id="course-delete-tip"></div>
+            <div class="modal-msg" id="course-delete-msg"></div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="course-delete-cancel">取消</button>
+                <button type="button" class="btn btn-danger btn-small" id="course-delete-confirm">确认删除</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="form-dialog" id="tool-dialog" aria-labelledby="tool-dialog-title">
+        <div class="dialog-head">
+            <h3 id="tool-dialog-title">新增自定义技能</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <form class="tool-form dialog-form" id="tool-form">
+            <input type="text" id="tool-name" placeholder="技能名称，如 weather_query" maxlength="64" required>
+            <select id="tool-method">
+                <option value="POST">POST</option>
+                <option value="GET">GET</option>
+            </select>
+            <input type="text" id="tool-endpoint" placeholder="https://api.example.com/v1/tool" required>
+            <input type="password" id="tool-key" placeholder="API Key（可选，留空保持原值）">
+            <input type="number" id="tool-timeout" placeholder="超时秒数 1~60" value="15" min="1" max="60">
+            <textarea class="full" id="tool-desc" placeholder="技能描述：告诉模型什么时候调用这个技能" required></textarea>
+            <textarea class="full" id="tool-body" placeholder='请求体模板 JSON，如 {"source":"anda"}'>{}</textarea>
+            <div class="full">
+                <label><input type="checkbox" id="tool-enabled" checked> 启用</label>
+            </div>
+            <div class="full dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="tool-cancel">取消</button>
+                <button type="submit" class="btn btn-secondary btn-small" id="tool-submit">添加技能</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) { location.href = '../index.html'; }
+
+        const api = async (url, opts = {}) => {
+            try {
+                const res = await fetch(url, {
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    ...opts,
+                });
+                let data = {};
+                try { data = await res.json(); } catch {}
+                return { ok: res.ok, status: res.status, data };
+            } catch {
+                return { ok: false, status: 0, data: {} };
+            }
+        };
+        const $ = id => document.getElementById(id);
+
+        function openDialog(id) {
+            const dialog = $(id);
+            if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+        }
+
+        function closeDialog(id) {
+            const dialog = $(id);
+            if (dialog && typeof dialog.close === 'function') dialog.close();
+        }
+
+        document.querySelectorAll('[data-close-dialog]').forEach(button => {
+            button.addEventListener('click', () => {
+                const dialog = button.closest('dialog');
+                if (dialog && typeof dialog.close === 'function'
+                    && !(dialog.id === 'ability-test-dialog' && abilityTestRunning)) dialog.close();
+            });
+        });
+
+        document.querySelectorAll('dialog.form-dialog').forEach(dialog => {
+            dialog.addEventListener('click', e => {
+                if (e.target === dialog
+                    && !(dialog.id === 'ability-test-dialog' && abilityTestRunning)) dialog.close();
+            });
+        });
+
+        $('model-add')?.addEventListener('click', () => openDialog('model-dialog'));
+        $('tool-add')?.addEventListener('click', () => { resetToolForm(); openDialog('tool-dialog'); });
+        $('model-dialog')?.addEventListener('close', () => $('custom-model-form').reset());
+        $('tool-dialog')?.addEventListener('close', resetToolForm);
+
+        // ---- 添加模型弹窗：能力权重辅助测试 ----
+        const TEST_ABILITIES = [
+            { id: 'chat', label: '日常对话 chat' },
+            { id: 'tool_use', label: '工具调用 tool_use' },
+            { id: 'code', label: '代码生成 code' },
+            { id: 'reasoning', label: '逻辑推理 reasoning' },
+        ];
+        let abilityTestRunning = false;
+        let abilityTestFinished = false;
+
+        function setAbilityTestButtons(finished) {
+            $('ability-test-cancel').textContent = finished ? '重新测试' : '取消';
+            $('ability-test-start').textContent = finished ? '返回' : '开始测试';
+        }
+
+        function renderAbilityOptions() {
+            $('ability-options').innerHTML = TEST_ABILITIES.map(a => `
+                <label class="ability-option">
+                    <input type="checkbox" value="${a.id}" checked> ${a.label}
+                </label>
+            `).join('');
+        }
+
+        function setAbilityProgress(text, kind = '') {
+            const box = $('ability-progress');
+            box.className = 'ability-progress' + (kind ? ' ' + kind : '');
+            box.textContent = text || '';
+        }
+
+        function mergeAbilityWeights(weights) {
+            let existing = {};
+            try { existing = parseAbilityWeights($('custom-abilities').value); } catch {}
+            Object.assign(existing, weights);
+            $('custom-abilities').value = Object.entries(existing)
+                .map(([k, v]) => `${k}:${v}`).join(',');
+        }
+
+        $('ability-test-link')?.addEventListener('click', () => {
+            abilityTestFinished = false;
+            setAbilityTestButtons(false);
+            renderAbilityOptions();
+            setAbilityProgress('尚未开始测试。');
+            openDialog('ability-test-dialog');
+        });
+
+        $('ability-test-cancel')?.addEventListener('click', () => {
+            if (abilityTestFinished) { runAbilityTest(); return; }
+            if (!abilityTestRunning) closeDialog('ability-test-dialog');
+        });
+
+        $('ability-test-start')?.addEventListener('click', () => {
+            if (abilityTestFinished) { closeDialog('ability-test-dialog'); return; }
+            runAbilityTest();
+        });
+
+        $('ability-test-dialog')?.addEventListener('cancel', e => {
+            if (abilityTestRunning) e.preventDefault();
+        });
+
+        async function runAbilityTest() {
+            const selected = Array.from(document.querySelectorAll('#ability-options input:checked'))
+                .map(input => input.value);
+            if (!selected.length) { setAbilityProgress('请至少选择一项能力。', 'error'); return; }
+
+            const modelId = $('custom-id').value.trim();
+            const endpoint = $('custom-endpoint').value.trim();
+            const modelName = $('custom-name').value.trim() || modelId;
+            if (!modelId || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(modelId)) {
+                setAbilityProgress('请先填写合法的模型 ID。', 'error'); return;
+            }
+            if (!/^https?:\/\//.test(endpoint)) {
+                setAbilityProgress('请先填写合法的 endpoint（http/https）。', 'error'); return;
+            }
+            const envKeyRaw = $('custom-key-env').value.trim();
+            const envKey = envKeyRaw === '-' || envKeyRaw.toLowerCase() === 'none'
+                ? '' : (envKeyRaw || generateEnvKey(modelId));
+            const apiKey = $('custom-key').value.trim();
+
+            const btn = $('ability-test-start');
+            abilityTestRunning = true;
+            abilityTestFinished = false;
+            setAbilityTestButtons(false);
+            $('ability-test-cancel').disabled = true;
+            btn.disabled = true;
+            btn.textContent = '测试中…';
+            let success = false;
+            setAbilityProgress('正在连接模型服务…');
+            try {
+                const res = await fetch('/settings/models/ability-test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({
+                        model_id: modelId, model_name: modelName, endpoint,
+                        api_key: apiKey, api_key_env: envKey, abilities: selected,
+                    }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || !res.body) {
+                    let detail = '';
+                    try { detail = (await res.json()).message || ''; } catch {}
+                    setAbilityProgress(detail || '测试服务返回异常，请稍后重试。', 'error');
+                    return;
+                }
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let final = null;
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    let pos;
+                    while ((pos = buffer.indexOf('\n\n')) >= 0) {
+                        const chunk = buffer.slice(0, pos);
+                        buffer = buffer.slice(pos + 2);
+                        const line = chunk.split('\n').find(l => l.startsWith('data:'));
+                        if (!line) continue;
+                        let evt;
+                        try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
+                        if (evt.type === 'done') final = evt;
+                        else setAbilityProgress(evt.message || '', evt.type === 'error' ? 'error' : '');
+                    }
+                }
+                if (final && final.weights && Object.keys(final.weights).length) {
+                    success = true;
+                    mergeAbilityWeights(final.weights);
+                    setAbilityProgress((final.message || '测试完成') + '，权重已填入上方输入框。', 'ok');
+                    showModelMsg('能力权重已填入，确认后点击“添加到列表”', true);
+                } else {
+                    setAbilityProgress((final && final.message) || '测试未得到有效结果，请检查 Key 与网络。', 'error');
+                }
+            } catch {
+                setAbilityProgress('网络开小差啦，请稍后再试。', 'error');
+            } finally {
+                abilityTestRunning = false;
+                abilityTestFinished = success;
+                $('ability-test-cancel').disabled = false;
+                btn.disabled = false;
+                setAbilityTestButtons(success);
+            }
+        }
+
+        function showMsg(text, ok = false) {
+            const box = $('msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function showModelMsg(text, ok = false) {
+            const box = $('model-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function clearLocalState() {
+            ['token', 'agent_history', 'memos', 'reminders'].forEach(key => localStorage.removeItem(key));
+        }
+
+        function handleAuthFailure(status) {
+            if (status === 401) {
+                clearLocalState();
+                location.href = '../index.html?logout=1';
+                return true;
+            }
+            return false;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[ch]));
+        }
+
+        let modelConfig = { models: [], api_keys: [], abilities: [] };
+        const pendingEnvValues = {};
+
+        function findModel(modelId) {
+            return modelConfig.models.find(m => m.model_id === modelId);
+        }
+
+        function apiKeyConfigured(envKey) {
+            if (!envKey) return null;
+            if (pendingEnvValues[envKey]) return true;
+            const item = modelConfig.api_keys.find(k => k.env_key === envKey);
+            return item ? item.configured : false;
+        }
+
+        function renderApiKeys() {
+            const list = $('api-key-list');
+            list.innerHTML = modelConfig.api_keys.map(item => `
+                <div class="key-item">
+                    <label>
+                        <span>${escapeHtml(item.label)}</span>
+                        <span class="configured ${item.configured ? '' : 'off'}">${item.configured ? '已配置' : '未配置'}</span>
+                    </label>
+                    <input type="password" data-env-key="${escapeHtml(item.env_key)}"
+                           autocomplete="off"
+                           placeholder="${item.configured ? '留空保持原值，输入则覆盖' : '填写后点“保存模型配置”，仅本账号生效'}">
+                </div>
+            `).join('');
+            list.querySelectorAll('input[data-env-key]').forEach(input => {
+                const key = input.dataset.envKey;
+                if (pendingEnvValues[key]) input.value = pendingEnvValues[key];
+            });
+        }
+
+        function renderProbeSummary() {
+            const probe = modelConfig.probe || {};
+            const results = probe.results || {};
+            const ids = Object.keys(results);
+            const okCount = ids.filter(id => results[id] && results[id].ok).length;
+            const box = $('probe-summary');
+            box.textContent = probe.checked_at
+                ? `最近检测：${probe.checked_at} · ${okCount}/${ids.length} 个模型可用`
+                : '尚未进行模型可用性检测（首次保存配置后会自动检测一次）';
+        }
+
+        function renderModels() {
+            const list = $('model-list');
+            const probeResults = (modelConfig.probe && modelConfig.probe.results) || {};
+            list.innerHTML = modelConfig.models.map(model => {
+                const modelId = escapeHtml(model.model_id);
+                const weights = model.ability_weights || {};
+                const keyState = apiKeyConfigured(model.api_key_env);
+                const keyText = keyState === null ? '无 Key' : (keyState ? 'Key 已配置' : 'Key 未配置');
+                const probe = probeResults[model.model_id];
+                const hasTextAbility = Number(weights.chat || 0) > 0;
+                const showProbe = hasTextAbility;
+                const probeText = probe ? (probe.ok ? `可用 ${probe.elapsed}s` : '不可用') : '未检测';
+                const probeClass = probe ? (probe.ok ? 'probe-ok' : 'probe-fail') : 'probe-none';
+                const probeTitle = probe && probe.error ? escapeHtml(probe.error) : '';
+                const weightHtml = modelConfig.abilities.map(ability => `
+                    <div class="weight-item">
+                        <span>${escapeHtml(ability)}</span>
+                        <input type="number" min="0" max="100" step="0.1"
+                               data-weight-model="${modelId}"
+                               data-ability="${escapeHtml(ability)}"
+                               value="${Number(weights[ability] || 0)}">
+                    </div>
+                `).join('');
+                return `
+                    <details class="model-item">
+                        <summary>
+                            <input type="checkbox" data-enabled-model="${modelId}" ${model.enabled !== false ? 'checked' : ''}>
+                            <span class="model-id">${modelId}</span>
+                            <span class="badge ${model.custom ? 'custom' : ''}">${model.custom ? '自定义' : '内置'}</span>
+                            <span class="badge ${model.enabled === false ? 'off' : ''}">${model.enabled === false ? '已禁用' : '启用中'}</span>
+                            <span class="configured ${keyState ? '' : 'off'}">${keyText}</span>
+                            ${showProbe ? `<span class="badge ${probeClass}" title="${probeTitle}">${probeText}</span>` : ''}
+                        </summary>
+                        <div class="model-body">
+                            <div class="model-meta">
+                                provider：${escapeHtml(model.provider)}<br>
+                                model_name：${escapeHtml(model.model_name)}<br>
+                                endpoint：${escapeHtml(model.endpoint)}<br>
+                                api_key_env：${escapeHtml(model.api_key_env || '（无）')}
+                            </div>
+                            <div class="weight-grid">${weightHtml}</div>
+                            <div class="model-actions">
+                                ${model.custom ? `<button type="button" class="btn btn-ghost btn-small" data-remove-model="${modelId}">删除模型</button>` : ''}
+                            </div>
+                        </div>
+                    </details>
+                `;
+            }).join('');
+
+            list.querySelectorAll('[data-enabled-model]').forEach(input => {
+                input.addEventListener('change', e => {
+                    const model = findModel(e.target.dataset.enabledModel);
+                    if (model) { model.enabled = e.target.checked; renderModels(); }
+                });
+            });
+            list.querySelectorAll('[data-weight-model]').forEach(input => {
+                input.addEventListener('change', e => {
+                    const model = findModel(e.target.dataset.weightModel);
+                    if (!model) return;
+                    model.ability_weights = model.ability_weights || {};
+                    model.ability_weights[e.target.dataset.ability] = Number(e.target.value || 0);
+                });
+            });
+            list.querySelectorAll('[data-remove-model]').forEach(button => {
+                button.addEventListener('click', e => {
+                    const modelId = e.target.dataset.removeModel;
+                    const removed = modelConfig.models.find(m => m.model_id === modelId);
+                    modelConfig.models = modelConfig.models.filter(m => m.model_id !== modelId);
+                    if (removed && removed.api_key_env &&
+                        !modelConfig.models.some(m => m.api_key_env === removed.api_key_env)) {
+                        modelConfig.api_keys = modelConfig.api_keys.filter(k => k.env_key !== removed.api_key_env);
+                        delete pendingEnvValues[removed.api_key_env];
+                    }
+                    renderApiKeys();
+                    renderModels();
+                    showModelMsg('已从列表移除，点击“保存模型配置”后生效', true);
+                });
+            });
+        }
+
+        async function loadModelConfig() {
+            const res = await api('/settings/models');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showModelMsg(res.data.message || res.data.detail || '模型配置读取失败，请刷新重试');
+                return;
+            }
+            modelConfig = res.data.data || { models: [], api_keys: [], abilities: [], probe: {} };
+            renderApiKeys();
+            renderModels();
+            renderProbeSummary();
+        }
+
+        function collectEnvValues() {
+            const values = { ...pendingEnvValues };
+            document.querySelectorAll('input[data-env-key]').forEach(input => {
+                const key = input.dataset.envKey;
+                const value = input.value.trim();
+                if (value) values[key] = value;
+                else delete values[key];
+            });
+            return values;
+        }
+
+        function collectModelChanges() {
+            document.querySelectorAll('input[data-weight-model]').forEach(input => {
+                const model = findModel(input.dataset.weightModel);
+                if (!model) return;
+                model.ability_weights = model.ability_weights || {};
+                model.ability_weights[input.dataset.ability] = Number(input.value || 0);
+            });
+            document.querySelectorAll('input[data-enabled-model]').forEach(input => {
+                const model = findModel(input.dataset.enabledModel);
+                if (model) model.enabled = input.checked;
+            });
+            return modelConfig.models;
+        }
+
+        function generateEnvKey(modelId) {
+            const slug = String(modelId).toUpperCase().replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+            return 'CUSTOM_' + slug + '_API_KEY';
+        }
+
+        function parseAbilityWeights(text) {
+            const weights = {};
+            text.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(part => {
+                const pieces = part.split(/[:：]/);
+                if (pieces.length !== 2) throw new Error('能力权重格式应为 chat:8,tool_use:7');
+                const ability = pieces[0].trim();
+                const value = Number(pieces[1].trim());
+                if (!/^[a-z][a-z0-9_]*$/.test(ability)) throw new Error('能力名不合法：' + ability);
+                if (!Number.isFinite(value) || value < 0 || value > 100) throw new Error('权重需在 0~100 之间：' + ability);
+                weights[ability] = value;
+            });
+            if (!Object.keys(weights).length) throw new Error('至少填写一个能力权重');
+            return weights;
+        }
+
+        async function loadProfile() {
+            const res = await api('/auth/me');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showMsg(res.data.message || res.data.detail || '账号信息读取失败，请刷新重试');
+                return;
+            }
+            const user = res.data.data || {};
+            $('profile-username').textContent = user.username || '-';
+            $('profile-email').textContent = user.email || '-';
+        }
+
+        $('logout-btn').addEventListener('click', async () => {
+            const btn = $('logout-btn');
+            btn.disabled = true;
+            btn.textContent = '正在退出…';
+            await api('/auth/logout', { method: 'POST' });
+            clearLocalState();
+            location.href = '../index.html?logout=1';
+        });
+
+        $('model-reload').addEventListener('click', () => {
+            Object.keys(pendingEnvValues).forEach(key => delete pendingEnvValues[key]);
+            loadModelConfig();
+        });
+
+        $('model-probe').addEventListener('click', async () => {
+            const btn = $('model-probe');
+            btn.disabled = true;
+            btn.textContent = '检测中…';
+            showModelMsg('正在检测模型可用性，请稍候…');
+            try {
+                const res = await api('/settings/models/probe', { method: 'POST' });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showModelMsg(res.data.message || res.data.detail || '模型可用性检测失败');
+                    return;
+                }
+                modelConfig = res.data.data || modelConfig;
+                renderApiKeys();
+                renderModels();
+                renderProbeSummary();
+                showModelMsg(res.data.message || '检测完成', true);
+            } catch {
+                showModelMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '模型可用性检测';
+            }
+        });
+
+        $('model-save').addEventListener('click', async () => {
+            const btn = $('model-save');
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                const res = await api('/settings/models/save', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        models: collectModelChanges(),
+                        env_values: collectEnvValues(),
+                    }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showModelMsg(res.data.message || res.data.detail || '模型配置保存失败');
+                    return;
+                }
+                Object.keys(pendingEnvValues).forEach(key => delete pendingEnvValues[key]);
+                showModelMsg(res.data.message || '模型配置已保存，仅对当前账号生效', true);
+                await loadModelConfig();
+            } catch {
+                showModelMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '保存模型配置';
+            }
+        });
+
+        $('custom-model-form').addEventListener('submit', e => {
+            e.preventDefault();
+            try {
+                const modelId = $('custom-id').value.trim();
+                const modelName = $('custom-name').value.trim() || modelId;
+                const provider = $('custom-provider').value.trim() || 'custom';
+                const endpoint = $('custom-endpoint').value.trim();
+                const envKeyRaw = $('custom-key-env').value.trim();
+                const envKey = envKeyRaw === '-' || envKeyRaw.toLowerCase() === 'none'
+                    ? '' : (envKeyRaw || generateEnvKey(modelId));
+                const apiKey = $('custom-key').value.trim();
+                const weights = parseAbilityWeights($('custom-abilities').value);
+
+                if (!modelId || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(modelId)) throw new Error('模型 ID 不合法');
+                if (findModel(modelId)) throw new Error('模型 ID 已存在');
+                if (!/^https?:\/\//.test(endpoint)) throw new Error('endpoint 必须是 http/https 地址');
+                if (envKey && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(envKey)) throw new Error('环境变量名不合法');
+                if (!envKey && apiKey) throw new Error('无需 Key 的模型不要填写 API Key');
+
+                modelConfig.models.push({
+                    model_id: modelId,
+                    provider,
+                    endpoint,
+                    api_key_env: envKey,
+                    model_name: modelName,
+                    timeout: 90,
+                    ability_weights: weights,
+                    enabled: true,
+                    custom: true,
+                });
+                modelConfig.abilities = Array.from(new Set([...modelConfig.abilities, ...Object.keys(weights)])).sort();
+                if (apiKey && envKey) pendingEnvValues[envKey] = apiKey;
+                if (envKey && !modelConfig.api_keys.some(k => k.env_key === envKey)) {
+                    modelConfig.api_keys.push({
+                        env_key: envKey,
+                        label: '自定义模型 · ' + modelId,
+                        configured: true,
+                        custom: true,
+                    });
+                }
+                renderApiKeys();
+                renderModels();
+                $('custom-model-form').reset();
+                closeDialog('model-dialog');
+                showModelMsg('已添加到列表，点击“保存模型配置”后仅对本账号生效', true);
+            } catch (err) {
+                showModelMsg(err.message || '自定义模型参数不合法');
+            }
+        });
+
+        $('delete-open').addEventListener('click', () => {
+            $('delete-password').value = '';
+            $('delete-confirm').value = '';
+            $('delete-msg').textContent = '';
+            $('delete-modal').classList.add('show');
+            $('delete-password').focus();
+        });
+        $('delete-cancel').addEventListener('click', () => $('delete-modal').classList.remove('show'));
+        $('delete-modal').addEventListener('click', e => {
+            if (e.target === $('delete-modal')) $('delete-modal').classList.remove('show');
+        });
+
+        $('delete-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const password = $('delete-password').value;
+            const confirmText = $('delete-confirm').value.trim();
+            const msg = $('delete-msg');
+            const btn = $('delete-submit');
+            msg.style.color = '#e53935';
+            if (!password) { msg.textContent = '请先输入账号密码'; return; }
+            if (confirmText !== '注销账号') { msg.textContent = '请准确输入“注销账号”四个字'; return; }
+            btn.disabled = true;
+            btn.textContent = '正在注销…';
+            msg.textContent = '';
+            try {
+                const res = await api('/auth/delete_account', {
+                    method: 'POST',
+                    body: JSON.stringify({ password }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (res.ok && res.data.code === 0) {
+                    clearLocalState();
+                    location.href = '../index.html?account=deleted';
+                    return;
+                }
+                msg.textContent = res.data.message || res.data.detail || '注销失败，请稍后再试';
+            } catch {
+                msg.textContent = '网络开小差啦，请稍后再试';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '确认注销';
+            }
+        });
+
+        let kbConfig = { system_enabled: true, system_status: {}, entries: [] };
+
+        function showKbMsg(text, ok = false) {
+            const box = $('kb-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function applyKnowledgeView(data) {
+            kbConfig = data || { system_enabled: true, system_status: {}, entries: [] };
+            renderKnowledge();
+        }
+
+        function renderKnowledge() {
+            const status = kbConfig.system_status || {};
+            const statusText = !kbConfig.system_enabled
+                ? '已禁用'
+                : (status.ok ? '已就绪 · ' + (status.chunks || 0) + ' 条' : (status.reason || '未就绪'));
+            const statusEl = $('kb-system-status');
+            statusEl.textContent = statusText;
+            statusEl.style.color = !kbConfig.system_enabled ? '#999' : (status.ok ? '#43a047' : '#e53935');
+
+            const toggle = $('kb-system-toggle');
+            toggle.textContent = kbConfig.system_enabled ? '禁用' : '启用';
+            toggle.className = 'btn btn-small ' + (kbConfig.system_enabled ? 'btn-ghost' : 'btn-secondary');
+
+            const list = $('kb-entry-list');
+            const entries = kbConfig.entries || [];
+            if (!entries.length) {
+                list.innerHTML = '<div class="kb-empty">还没有个人知识条目，先在上面添加一条吧～</div>';
+                return;
+            }
+            list.innerHTML = entries.map(entry => {
+                const full = entry.content || '';
+                const preview = full.length > 240 ? full.slice(0, 240) + '…' : full;
+                return '<div class="kb-entry">' +
+                    '<div class="kb-entry-head">' +
+                    '<span class="kb-entry-title">' + escapeHtml(entry.title) + '</span>' +
+                    '<button type="button" class="btn btn-ghost btn-small" data-kb-delete="' + entry.id + '">删除</button>' +
+                    '</div>' +
+                    '<div class="kb-entry-content">' + escapeHtml(preview) + '</div>' +
+                    '</div>';
+            }).join('');
+            list.querySelectorAll('[data-kb-delete]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const entryId = button.dataset.kbDelete;
+                    button.disabled = true;
+                    const res = await api('/settings/knowledge/entries/' + entryId, { method: 'DELETE' });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showKbMsg(res.data.message || res.data.detail || '删除失败');
+                        button.disabled = false;
+                        return;
+                    }
+                    applyKnowledgeView(res.data.data);
+                    showKbMsg(res.data.message || '已删除', true);
+                });
+            });
+        }
+
+        async function loadKnowledge() {
+            const res = await api('/settings/knowledge');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showKbMsg(res.data.message || res.data.detail || '知识库配置读取失败');
+                return;
+            }
+            applyKnowledgeView(res.data.data);
+        }
+
+        $('kb-system-toggle').addEventListener('click', async () => {
+            const btn = $('kb-system-toggle');
+            btn.disabled = true;
+            const res = await api('/settings/knowledge/system', {
+                method: 'POST',
+                body: JSON.stringify({ enabled: !kbConfig.system_enabled }),
+            });
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showKbMsg(res.data.message || res.data.detail || '切换失败');
+                btn.disabled = false;
+                return;
+            }
+            applyKnowledgeView(res.data.data);
+            showKbMsg(res.data.message || '已切换', true);
+        });
+
+        $('kb-entry-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const title = $('kb-title').value.trim();
+            const content = $('kb-content').value.trim();
+            if (!title || !content) { showKbMsg('标题和内容都要填写哦'); return; }
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                const res = await api('/settings/knowledge/entries', {
+                    method: 'POST',
+                    body: JSON.stringify({ title, content }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showKbMsg(res.data.message || res.data.detail || '添加失败');
+                    return;
+                }
+                applyKnowledgeView(res.data.data);
+                $('kb-entry-form').reset();
+                showKbMsg(res.data.message || '已加入个人知识库', true);
+            } catch {
+                showKbMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '添加到个人知识库';
+            }
+        });
+
+        let toolConfig = { default_tools: [], custom_tools: [] };
+        let editingToolId = '';
+
+        function showToolMsg(text, ok = false) {
+            const box = $('tool-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function applyToolView(data) {
+            toolConfig = data || { default_tools: [], custom_tools: [] };
+            renderTools();
+        }
+
+        function renderTools() {
+            const defaultList = $('default-tool-list');
+            const defaults = toolConfig.default_tools || [];
+            defaultList.innerHTML = defaults.length ? defaults.map(tool => `
+                <div class="tool-item">
+                    <div class="tool-item-head">
+                        <span class="tool-name">${escapeHtml(tool.name)}</span>
+                        <span class="badge ${tool.enabled ? '' : 'off'}">${tool.enabled ? '启用中' : '已禁用'}</span>
+                        <span class="badge custom">默认技能</span>
+                        <div class="tool-actions">
+                            <button type="button" class="btn btn-ghost btn-small" data-default-toggle="${escapeHtml(tool.name)}" data-enabled="${tool.enabled ? 'false' : 'true'}">${tool.enabled ? '禁用' : '启用'}</button>
+                        </div>
+                    </div>
+                    <div class="tool-desc">${escapeHtml(tool.desc || '')}</div>
+                </div>
+            `).join('') : '<div class="kb-empty">暂无默认技能</div>';
+
+            defaultList.querySelectorAll('[data-default-toggle]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const name = button.dataset.defaultToggle;
+                    const enabled = button.dataset.enabled === 'true';
+                    button.disabled = true;
+                    const res = await api(`/settings/tools/default/${encodeURIComponent(name)}/toggle`, {
+                        method: 'POST',
+                        body: JSON.stringify({ enabled }),
+                    });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showToolMsg(res.data.message || res.data.detail || '操作失败');
+                        button.disabled = false;
+                        return;
+                    }
+                    applyToolView(res.data.data);
+                    showToolMsg(res.data.message || '已更新', true);
+                });
+            });
+
+            const customList = $('custom-tool-list');
+            const customs = toolConfig.custom_tools || [];
+            customList.innerHTML = customs.length ? customs.map(tool => `
+                <div class="tool-item">
+                    <div class="tool-item-head">
+                        <span class="tool-name">${escapeHtml(tool.name)}</span>
+                        <span class="badge ${tool.enabled ? '' : 'off'}">${tool.enabled ? '启用中' : '已禁用'}</span>
+                        <span class="badge custom">自定义</span>
+                        <span class="configured ${tool.has_api_key ? '' : 'off'}">${tool.has_api_key ? 'Key 已配置' : '无 Key'}</span>
+                        <div class="tool-actions">
+                            <button type="button" class="btn btn-ghost btn-small" data-custom-toggle="${escapeHtml(tool.id)}" data-enabled="${tool.enabled ? 'false' : 'true'}">${tool.enabled ? '禁用' : '启用'}</button>
+                            <button type="button" class="btn btn-ghost btn-small" data-custom-edit="${escapeHtml(tool.id)}">编辑</button>
+                            <button type="button" class="btn btn-ghost btn-small" data-custom-delete="${escapeHtml(tool.id)}">删除</button>
+                        </div>
+                    </div>
+                    <div class="tool-desc">${escapeHtml(tool.desc || '')}</div>
+                    <div class="tool-desc">${escapeHtml(tool.method || 'POST')} · ${escapeHtml(tool.endpoint || '')}</div>
+                </div>
+            `).join('') : '<div class="kb-empty">还没有自定义技能，在下方添加</div>';
+
+            customList.querySelectorAll('[data-custom-toggle]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const id = button.dataset.customToggle;
+                    const enabled = button.dataset.enabled === 'true';
+                    button.disabled = true;
+                    const res = await api(`/settings/tools/custom/${encodeURIComponent(id)}/toggle`, {
+                        method: 'POST',
+                        body: JSON.stringify({ enabled }),
+                    });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showToolMsg(res.data.message || res.data.detail || '操作失败');
+                        button.disabled = false;
+                        return;
+                    }
+                    applyToolView(res.data.data);
+                    showToolMsg(res.data.message || '已更新', true);
+                });
+            });
+
+            customList.querySelectorAll('[data-custom-edit]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const tool = (toolConfig.custom_tools || []).find(item => item.id === button.dataset.customEdit);
+                    if (tool) fillToolForm(tool);
+                });
+            });
+
+            customList.querySelectorAll('[data-custom-delete]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    if (!confirm('确定删除这个自定义技能吗？')) return;
+                    const id = button.dataset.customDelete;
+                    const res = await api(`/settings/tools/custom/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showToolMsg(res.data.message || res.data.detail || '删除失败');
+                        return;
+                    }
+                    if (editingToolId === id) resetToolForm();
+                    applyToolView(res.data.data);
+                    showToolMsg(res.data.message || '已删除', true);
+                });
+            });
+        }
+
+        function resetToolForm() {
+            editingToolId = '';
+            $('tool-form').reset();
+            $('tool-name').value = '';
+            $('tool-desc').value = '';
+            $('tool-endpoint').value = '';
+            $('tool-key').value = '';
+            $('tool-body').value = '{}';
+            $('tool-timeout').value = '15';
+            $('tool-method').value = 'POST';
+            $('tool-enabled').checked = true;
+            $('tool-dialog-title').textContent = '新增自定义技能';
+            $('tool-submit').textContent = '添加技能';
+        }
+
+        function fillToolForm(tool) {
+            editingToolId = tool.id;
+            $('tool-name').value = tool.name || '';
+            $('tool-desc').value = tool.desc || '';
+            $('tool-endpoint').value = tool.endpoint || '';
+            $('tool-key').value = '';
+            $('tool-key').placeholder = tool.has_api_key ? '留空保持原值' : 'API Key（可选）';
+            $('tool-method').value = tool.method || 'POST';
+            $('tool-timeout').value = tool.timeout || 15;
+            $('tool-body').value = JSON.stringify(tool.body_template || {}, null, 2);
+            $('tool-enabled').checked = tool.enabled !== false;
+            $('tool-dialog-title').textContent = '编辑自定义技能';
+            $('tool-submit').textContent = '更新技能';
+            openDialog('tool-dialog');
+        }
+
+        async function loadTools() {
+            const res = await api('/settings/tools');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showToolMsg(res.data.message || res.data.detail || '技能列表读取失败');
+                return;
+            }
+            applyToolView(res.data.data);
+        }
+
+        $('tool-cancel').addEventListener('click', () => closeDialog('tool-dialog'));
+
+        $('tool-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const bodyText = $('tool-body').value.trim();
+            let bodyTemplate = {};
+            if (bodyText) {
+                try { bodyTemplate = JSON.parse(bodyText); } catch {
+                    showToolMsg('请求体模板必须是合法 JSON');
+                    return;
+                }
+            }
+            const payload = {
+                name: $('tool-name').value.trim(),
+                desc: $('tool-desc').value.trim(),
+                endpoint: $('tool-endpoint').value.trim(),
+                method: $('tool-method').value,
+                api_key: $('tool-key').value.trim(),
+                body_template: bodyTemplate,
+                timeout: Number($('tool-timeout').value || 15),
+                enabled: $('tool-enabled').checked,
+            };
+            const btn = $('tool-submit');
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                const url = editingToolId
+                    ? `/settings/tools/custom/${encodeURIComponent(editingToolId)}`
+                    : '/settings/tools/custom';
+                const res = await api(url, {
+                    method: editingToolId ? 'PUT' : 'POST',
+                    body: JSON.stringify(payload),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showToolMsg(res.data.message || res.data.detail || '保存失败');
+                    return;
+                }
+                applyToolView(res.data.data);
+                closeDialog('tool-dialog');
+                showToolMsg(res.data.message || '已保存', true);
+            } catch {
+                showToolMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = editingToolId ? '更新技能' : '添加技能';
+            }
+        });
+
+        // ---- 课表设置：手动增删改课程 ----
+        const WEEK_LABELS = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        let editingCourseId = null;
+        let pendingDeleteCourseId = null;
+        let courseCache = [];
+        let scheduleConfig = null;
+
+        const DEFAULT_SLOT_TIMES = [
+            ['08:00', '08:40'], ['08:55', '09:35'],
+            ['10:00', '10:40'], ['10:55', '11:35'],
+            ['14:00', '14:40'], ['14:55', '15:35'],
+            ['16:00', '16:40'], ['16:55', '17:35'],
+            ['18:30', '19:10'], ['19:25', '20:05'], ['20:20', '21:00'],
+            ['21:05', '21:35'],
+        ].map(([start, end]) => ({ start, end }));
+        const fmtClock = t => String(t || '').replace(/^0/, '');
+
+        function showScheduleMsg(text, ok = false) {
+            const box = $('schedule-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function formatSlots(start, end) {
+            return end > start ? `${start}-${end}` : String(start);
+        }
+
+        function readSlots() {
+            const raw = $('course-slots').value.trim().replace(/[第节]/g, '').trim();
+            const range = raw.match(/^(\d{1,2})\s*[-~—至到]\s*(\d{1,2})$/);
+            if (range) return [Number(range[1]), Number(range[2])];
+            if (/^\d{1,2}$/.test(raw)) { const n = Number(raw); return [n, n]; }
+            return null;
+        }
+
+        function resetCourseForm() {
+            $('course-form').reset();
+            $('course-weekday').value = '1';
+            $('course-slots').value = '';
+            editingCourseId = null;
+            $('course-submit').textContent = '添加课程';
+            $('course-cancel').hidden = true;
+        }
+
+        function startEditCourse(course) {
+            editingCourseId = course.id;
+            $('course-name').value = course.name || '';
+            $('course-weekday').value = String(course.weekday);
+            $('course-slots').value = formatSlots(course.start_slot, course.end_slot);
+            $('course-classroom').value = course.classroom || '';
+            $('course-teacher').value = course.teacher || '';
+            $('course-submit').textContent = '保存修改';
+            $('course-cancel').hidden = false;
+            $('course-name').focus();
+        }
+
+        function renderCourses(courses) {
+            courseCache = courses || [];
+            const slots = (scheduleConfig && scheduleConfig.slot_times) || DEFAULT_SLOT_TIMES;
+            const groups = (scheduleConfig && scheduleConfig.groups) || [[1, 2], [3, 4], [5, 6], [7, 8], [9, 11], [12, 12]];
+            const d = (scheduleConfig && scheduleConfig.display) || {};
+            const showSlot = d.slot !== false, showTime = d.time !== false;
+            const showTeacher = d.teacher !== false, showClassroom = d.classroom !== false;
+            const head = '<tr><th class="slot-head">节次</th>'
+                + WEEK_LABELS.slice(1).map(w => `<th>${w}</th>`).join('') + '</tr>';
+            const rows = groups.map(g => {
+                const [a, b] = g;
+                const label = a === b ? `第${b}节` : `${a}至${b}节`;
+                const time = slots[a - 1] && slots[b - 1]
+                    ? `${fmtClock(slots[a - 1].start)}至${fmtClock(slots[b - 1].end)}` : '';
+                let cells = '';
+                for (let day = 1; day <= 7; day++) {
+                    const items = courseCache.filter(c => c.weekday === day && c.start_slot >= a && c.start_slot <= b);
+                    if (!items.length) {
+                        cells += `<td><span class="slot-add" data-cell-day="${day}" data-cell-from="${a}" data-cell-to="${b}" title="点击预填星期与节次">+</span></td>`;
+                        continue;
+                    }
+                    cells += '<td>' + items.map(c => {
+                        const meta = [];
+                        if (showSlot) meta.push(c.end_slot > c.start_slot
+                            ? `第${c.start_slot}-${c.end_slot}节` : `第${c.start_slot}节`);
+                        if (showTime && slots[c.start_slot - 1] && slots[c.end_slot - 1]) {
+                            meta.push(`${fmtClock(slots[c.start_slot - 1].start)}至${fmtClock(slots[c.end_slot - 1].end)}`);
+                        }
+                        if (showTeacher && c.teacher) meta.push(escapeHtml(c.teacher));
+                        if (showClassroom && c.classroom) meta.push(escapeHtml(c.classroom));
+                        return `
+                            <div class="course-chip">
+                                <div class="course-chip-name">${escapeHtml(c.name)}</div>
+                                ${meta.length ? `<div class="course-chip-meta">${meta.join(' · ')}</div>` : ''}
+                                <div class="chip-actions">
+                                    <button type="button" class="chip-btn" data-course-edit="${c.id}">改</button>
+                                    <button type="button" class="chip-btn danger" data-course-del="${c.id}">删</button>
+                                </div>
+                            </div>`;
+                    }).join('') + '</td>';
+                }
+                return `<tr><th class="slot-head">${showSlot ? label : ''}${showTime && time ? '<br>' + time : ''}</th>${cells}</tr>`;
+            }).join('');
+            $('course-list').innerHTML = `<table class="schedule-table"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+        }
+
+        function renderSlotTimes(times) {
+            $('slot-time-grid').innerHTML = times.map((t, i) => `
+                <label class="slot-time-row">第${i + 1}节
+                    <input type="time" data-slot-start="${i}" value="${t.start}">
+                    <input type="time" data-slot-end="${i}" value="${t.end}">
+                </label>`).join('');
+        }
+
+        function applyScheduleConfig(config) {
+            scheduleConfig = config;
+            renderSlotTimes(config.slot_times || DEFAULT_SLOT_TIMES);
+            $('group-mode').value = config.group_mode || 'preset';
+            $('custom-groups').value = config.custom_groups || '';
+            const d = config.display || {};
+            $('disp-slot').checked = d.slot !== false;
+            $('disp-time').checked = d.time !== false;
+            $('disp-teacher').checked = d.teacher !== false;
+            $('disp-classroom').checked = d.classroom !== false;
+            renderCourses(courseCache);
+        }
+
+        async function loadScheduleConfig() {
+            const res = await api('/settings/schedule-config');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showScheduleMsg(res.data.message || '课表显示设置读取失败');
+                return;
+            }
+            applyScheduleConfig(res.data.data);
+        }
+
+        function collectScheduleConfig() {
+            const times = (scheduleConfig && scheduleConfig.slot_times) || DEFAULT_SLOT_TIMES;
+            return {
+                slot_times: times.map((_, i) => ({
+                    start: document.querySelector(`[data-slot-start="${i}"]`).value,
+                    end: document.querySelector(`[data-slot-end="${i}"]`).value,
+                })),
+                group_mode: $('group-mode').value,
+                custom_groups: $('custom-groups').value.trim(),
+                display: {
+                    slot: $('disp-slot').checked, time: $('disp-time').checked,
+                    teacher: $('disp-teacher').checked, classroom: $('disp-classroom').checked,
+                },
+            };
+        }
+
+        async function saveScheduleConfig(payload) {
+            const btn = $('schedule-config-save');
+            btn.disabled = true;
+            try {
+                const res = await api('/settings/schedule-config', {
+                    method: 'PUT', body: JSON.stringify(payload),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showScheduleMsg(res.data.message || '保存显示设置失败');
+                    return;
+                }
+                await loadScheduleConfig();
+                showScheduleMsg('课表显示设置已保存', true);
+            } catch {
+                showScheduleMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        $('schedule-config-save')?.addEventListener('click', () => saveScheduleConfig(collectScheduleConfig()));
+        $('schedule-config-reset')?.addEventListener('click', () => saveScheduleConfig({
+            slot_times: DEFAULT_SLOT_TIMES,
+            group_mode: 'preset',
+            custom_groups: '1-2,3-4,5-6,7-8,9-11,12',
+            display: { slot: true, time: true, teacher: true, classroom: true },
+        }));
+
+        async function loadCourses() {
+            const res = await api('/schedule/courses');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showScheduleMsg(res.data.message || res.data.detail || '课表读取失败');
+                return;
+            }
+            renderCourses(res.data.data || []);
+        }
+
+        $('course-cancel').addEventListener('click', () => {
+            resetCourseForm();
+            showScheduleMsg('已取消编辑');
+        });
+
+        $('course-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = $('course-name').value.trim();
+            const weekday = Number($('course-weekday').value);
+            const slots = readSlots();
+            if (!name) { showScheduleMsg('请填写课程名'); return; }
+            if (!slots) { showScheduleMsg('节次格式应为 1-2 或 3'); return; }
+            const [startSlot, endSlot] = slots;
+            if (startSlot < 1 || startSlot > 12 || endSlot < 1 || endSlot > 12) {
+                showScheduleMsg('节次需在 1~12 之间');
+                return;
+            }
+            if (endSlot < startSlot) { showScheduleMsg('结束节次不能早于开始节次'); return; }
+            const wasEditing = editingCourseId !== null;
+            const payload = {
+                name, teacher: $('course-teacher').value.trim(),
+                classroom: $('course-classroom').value.trim(),
+                weekday, start_slot: startSlot, end_slot: endSlot,
+            };
+            const btn = $('course-submit');
+            btn.disabled = true;
+            try {
+                const res = await api(wasEditing ? `/schedule/courses/${editingCourseId}` : '/schedule/courses', {
+                    method: wasEditing ? 'PUT' : 'POST',
+                    body: JSON.stringify(payload),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showScheduleMsg(res.data.message || res.data.detail || '保存失败');
+                    return;
+                }
+                resetCourseForm();
+                await loadCourses();
+                showScheduleMsg(wasEditing ? '课程已更新' : '课程已添加', true);
+            } catch {
+                showScheduleMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = editingCourseId ? '保存修改' : '添加课程';
+            }
+        });
+
+        function openCourseDeleteDialog(course) {
+            pendingDeleteCourseId = course.id;
+            $('course-delete-tip').textContent =
+                `确定删除「${course.name}」吗？课程每周循环，删了所有星期都不见啦。`;
+            $('course-delete-msg').textContent = '';
+            openDialog('course-delete-dialog');
+        }
+
+        $('course-delete-cancel').addEventListener('click', () => {
+            pendingDeleteCourseId = null;
+            closeDialog('course-delete-dialog');
+        });
+
+        $('course-delete-dialog').addEventListener('close', () => { pendingDeleteCourseId = null; });
+
+        $('course-delete-confirm').addEventListener('click', async () => {
+            const id = pendingDeleteCourseId;
+            if (!id) return;
+            const btn = $('course-delete-confirm');
+            btn.disabled = true;
+            btn.textContent = '删除中…';
+            try {
+                const res = await api(`/schedule/courses/${id}`, { method: 'DELETE' });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    if (res.status === 404) await loadCourses();   // 已被别处删掉：刷新列表保持一致
+                    $('course-delete-msg').textContent = res.data.message || '删除失败，请稍后再试';
+                    return;
+                }
+                closeDialog('course-delete-dialog');
+                if (editingCourseId === id) resetCourseForm();
+                await loadCourses();
+                showScheduleMsg('课程已删除', true);
+            } catch {
+                $('course-delete-msg').textContent = '网络开小差啦，请稍后再试';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '确认删除';
+            }
+        });
+
+        $('course-list').addEventListener('click', async e => {
+            const emptyCell = e.target.closest('[data-cell-day]');
+            if (emptyCell) {
+                resetCourseForm();
+                $('course-weekday').value = emptyCell.dataset.cellDay;
+                $('course-slots').value = formatSlots(
+                    Number(emptyCell.dataset.cellFrom), Number(emptyCell.dataset.cellTo));
+                $('course-name').focus();
+                return;
+            }
+            const editBtn = e.target.closest('[data-course-edit]');
+            const delBtn = e.target.closest('[data-course-del]');
+            if (editBtn) {
+                const course = courseCache.find(c => c.id === Number(editBtn.dataset.courseEdit));
+                if (course) startEditCourse(course);
+                return;
+            }
+            if (!delBtn) return;
+            const id = Number(delBtn.dataset.courseDel);
+            const course = courseCache.find(c => c.id === id);
+            if (course) openCourseDeleteDialog(course);
+        });
+
+        loadProfile();
+        loadModelConfig();
+        loadKnowledge();
+        loadTools();
+        loadScheduleConfig();
+        loadCourses();
+    </script>
+</body>
+</html>

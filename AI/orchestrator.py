@@ -180,7 +180,7 @@ def run(user_id, utterance, ctx=None, ref_block="", refs=None):
         forced = _force_image(utterance, user_id, refs)
         tool_calls.append(forced)
         messages.append({"role": "user",
-                         "content": prompts.P("orchestrator.tool_result_block",
+                         "content": prompts.P("orchestrator.image_result_block",
                                               block=f"[{forced['tool_name']}] {forced['result']}",
                                               utterance=utterance)})
         fc_tools = [t for t in fc_tools if t["function"]["name"] != "image_understand"]
@@ -279,7 +279,7 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
         tool_calls.append(forced)
         yield {"type": "tools", "tool_calls": [forced]}
         messages.append({"role": "user",
-                         "content": prompts.P("orchestrator.tool_result_block",
+                         "content": prompts.P("orchestrator.image_result_block",
                                               block=f"[{forced['tool_name']}] {forced['result']}",
                                               utterance=utterance)})
         fc_tools = [t for t in fc_tools if t["function"]["name"] != "image_understand"]
