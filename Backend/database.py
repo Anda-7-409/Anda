@@ -53,7 +53,7 @@ def _migrate_user_model_config_columns():
 
 def init_db():
     Data_Dir.mkdir(parents=True, exist_ok=True)
-    from Backend.models import user, schedule, memo, reminder, chat, model_config, user_knowledge
+    from Backend.models import user, schedule, memo, reminder, chat, model_config, user_knowledge, user_tool
     Base.metadata.create_all(bind=engine)
     _migrate_user_columns()
     _migrate_user_model_config_columns()

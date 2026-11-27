@@ -1,7 +1,72 @@
 import json, secrets, logging, time
+from contextvars import ContextVar
+
+import httpx
+
 from AI import model_router, prompts
 log = logging.getLogger("anda.orchestrator")
 TOOLS = {}
+
+_USER_TOOL_CONTEXT = ContextVar("anda_user_tool_context", default={})
+
+
+def set_tool_context(config: dict):
+    return _USER_TOOL_CONTEXT.set(dict(config or {}))
+
+
+def reset_tool_context(token) -> None:
+    _USER_TOOL_CONTEXT.reset(token)
+
+
+def _user_tool_context() -> dict:
+    return _USER_TOOL_CONTEXT.get() or {}
+
+
+def _call_custom_tool(item: dict, task: str) -> dict:
+    endpoint = item.get("endpoint") or ""
+    method = str(item.get("method") or "POST").upper()
+    timeout = item.get("timeout", 15)
+    headers = {"Content-Type": "application/json"}
+    if item.get("api_key"):
+        headers["Authorization"] = f"Bearer {item['api_key']}"
+
+    try:
+        if method == "GET":
+            r = httpx.get(endpoint, headers=headers, params={"task": task}, timeout=timeout)
+        else:
+            body = dict(item.get("body_template") or {})
+            body["task"] = task
+            r = httpx.post(endpoint, headers=headers, json=body, timeout=timeout)
+        if r.status_code >= 400:
+            return {"ok": False, "message": f"自定义技能返回 HTTP {r.status_code}"}
+        try:
+            data = r.json()
+        except Exception:
+            data = {"text": (r.text or "")[:4000]}
+        return {"ok": True, "data": data}
+    except Exception as exc:
+        return {"ok": False, "message": f"自定义技能调用失败：{exc}"}
+
+
+def _custom_tool_cfg(item: dict) -> dict:
+    return {
+        "desc": item.get("desc") or "用户自定义技能",
+        "keywords": (),
+        "exclude": (),
+        "custom": True,
+        "fn": lambda utterance, user_id, refs: _call_custom_tool(item, utterance),
+    }
+
+
+def _active_tools() -> dict:
+    tools = dict(TOOLS)
+    ctx = _user_tool_context()
+    for name in ctx.get("disabled_tools") or []:
+        tools.pop(str(name), None)
+    for item in ctx.get("custom_tools") or []:
+        if isinstance(item, dict) and item.get("name") and item.get("enabled", True):
+            tools[item["name"]] = _custom_tool_cfg(item)
+    return tools
 
 _MAX_ROUNDS = 2   # function calling 最多轮数（契约 2.3：单轮≤4次工具调用，最多2轮——模型话痨也得给它立规矩）
 _MAX_CALLS = 4
@@ -9,7 +74,7 @@ _MAX_CALLS = 4
 def _match(utterance: str):
     # 离线兜底：关键词匹配选工具（FC 不可用时才走这条老路，大保底 (¬‿¬)）
     hit = []
-    for name, cfg in TOOLS.items():
+    for name, cfg in _active_tools().items():
         if any(k in utterance for k in cfg.get("exclude", [])):
             continue
         if any(k in utterance for k in cfg.get("keywords", [])):
@@ -32,7 +97,7 @@ def _fc_tools():
                     "task": {"type": "string", "description":
                              "要执行的任务描述。必须包含工具所需的具体参数（课程名/时间/地点/查询问题/引用文件名等），保留用户原话中的关键细节；信息不足时不要编造，应先向用户追问。所有工具只接受这一个字符串参数。"}},
                     "required": ["task"]}}}
-            for name, cfg in TOOLS.items()]
+            for name, cfg in _active_tools().items()]
 
 def _exec(call: dict, utterance: str, user_id: int, refs) -> dict:
     # 执行一次工具调用（FC 与关键词兜底共用）；模型提炼的 task 优先于用户原话，失败不抛出（ok 字段防幻觉——模型一上头就开始编，信不得）
@@ -47,7 +112,7 @@ def _exec(call: dict, utterance: str, user_id: int, refs) -> dict:
     except Exception:
         args = {}
     task = (args.get("task") or args.get("utterance") or "").strip() or utterance
-    cfg = TOOLS.get(name)
+    cfg = _active_tools().get(name)
     if not cfg:
         log.warning("工具调用失败 -> %s：未注册的工具 (＞﹏＜)", name or "unknown")
         return {"tool_name": name or "unknown", "status": "fail",

@@ -38,27 +38,32 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def inject_user_model_config(request, call_next):
-        # 每个请求按 token 找到用户，把该用户的模型配置注入模型路由上下文；
-        # 未登录请求沿用全局内置模型设置。
-        from AI import model_router
+        # 每个请求按 token 找到用户，把该用户的模型与技能工具配置分别注入上下文；
+        # 未登录请求沿用全局内置模型与默认技能设置。
+        from AI import model_router, orchestrator
         from .database import SessionLocal
-        from .service import auth_service, user_model_config_service
+        from .service import auth_service, user_model_config_service, user_tool_config_service
 
-        context_token = None
+        model_token = None
+        tool_token = None
         db = SessionLocal()
         try:
             user = auth_service.resolve_session_user(db, request.headers.get("authorization"))
             if user:
-                config = user_model_config_service.get_config(db, user.id)
-                context_token = model_router.set_user_context(config)
+                model_config = user_model_config_service.get_config(db, user.id)
+                tool_config = user_tool_config_service.get_config(db, user.id)
+                model_token = model_router.set_user_context(model_config)
+                tool_token = orchestrator.set_tool_context(tool_config)
         finally:
             db.close()
 
         try:
             return await call_next(request)
         finally:
-            if context_token is not None:
-                model_router.reset_user_context(context_token)
+            if tool_token is not None:
+                orchestrator.reset_tool_context(tool_token)
+            if model_token is not None:
+                model_router.reset_user_context(model_token)
 
     register_routes(app)
     @app.get("/health")

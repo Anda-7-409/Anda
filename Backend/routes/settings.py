@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from Backend.database import get_db
-from Backend.service import auth_service, user_knowledge_service, user_model_config_service
+from Backend.service import auth_service, user_knowledge_service, user_model_config_service, user_tool_config_service
 
 router = APIRouter()
 
@@ -23,6 +23,21 @@ class KnowledgeEntryRequest(BaseModel):
 
 class SystemKnowledgeRequest(BaseModel):
     enabled: bool
+
+
+class ToolEnabledRequest(BaseModel):
+    enabled: bool
+
+
+class CustomToolRequest(BaseModel):
+    name: str
+    desc: str
+    endpoint: str
+    method: str = "POST"
+    api_key: str = ""
+    body_template: Any = {}
+    timeout: float = 15
+    enabled: bool = True
 
 
 def _ok(message="ok", data=None):
@@ -105,3 +120,74 @@ def delete_knowledge_entry(
     if not result["ok"]:
         return _fail(result["message"])
     return _ok(result["message"], user_knowledge_service.get_view(db, user.id).get("data"))
+
+
+@router.get("/tools")
+def get_tools(user=Depends(auth_service.get_current_user), db: Session = Depends(get_db)):
+    result = user_tool_config_service.get_view(db, user.id)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(data=result["data"])
+
+
+@router.post("/tools/default/{name}/toggle")
+def toggle_default_tool(
+    name: str,
+    req: ToolEnabledRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_tool_config_service.set_default_enabled(db, user.id, name, req.enabled)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_tool_config_service.get_view(db, user.id).get("data"))
+
+
+@router.post("/tools/custom")
+def add_custom_tool(
+    req: CustomToolRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_tool_config_service.add_custom(db, user.id, req.model_dump())
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_tool_config_service.get_view(db, user.id).get("data"))
+
+
+@router.put("/tools/custom/{tool_id}")
+def update_custom_tool(
+    tool_id: str,
+    req: CustomToolRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_tool_config_service.update_custom(db, user.id, tool_id, req.model_dump())
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_tool_config_service.get_view(db, user.id).get("data"))
+
+
+@router.post("/tools/custom/{tool_id}/toggle")
+def toggle_custom_tool(
+    tool_id: str,
+    req: ToolEnabledRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_tool_config_service.set_custom_enabled(db, user.id, tool_id, req.enabled)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_tool_config_service.get_view(db, user.id).get("data"))
+
+
+@router.delete("/tools/custom/{tool_id}")
+def delete_custom_tool(
+    tool_id: str,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_tool_config_service.delete_custom(db, user.id, tool_id)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], user_tool_config_service.get_view(db, user.id).get("data"))

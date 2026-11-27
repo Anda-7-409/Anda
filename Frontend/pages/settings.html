@@ -98,6 +98,20 @@
         .kb-empty { font-size: 12px; color: #999; padding: 12px; border: 1px dashed #e4e7ed; border-radius: 10px; text-align: center; }
         #kb-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
         #kb-msg:empty { display: none; }
+        .tool-list { display: flex; flex-direction: column; gap: 8px; }
+        .tool-item { border: 1px solid #eef0f3; border-radius: 10px; background: #fff; padding: 10px 12px; }
+        .tool-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .tool-name { font-size: 13px; font-weight: 600; color: #333; }
+        .tool-desc { font-size: 12px; color: #777; line-height: 1.6; margin-top: 6px; }
+        .tool-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+        .tool-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; border-top: 1px dashed #e4e7ed; padding-top: 16px; margin-top: 18px; }
+        .tool-form .full { grid-column: 1 / -1; }
+        .tool-form input, .tool-form textarea, .tool-form select { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+        .tool-form input:focus, .tool-form textarea:focus, .tool-form select:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .tool-form textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
+        .tool-form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        #tool-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+        #tool-msg:empty { display: none; }
     </style>
 </head>
 <body>
@@ -142,6 +156,37 @@
                 <div class="full">
                     <button type="submit" class="btn btn-ghost btn-small">添加到列表（暂存）</button>
                     <span class="configured off" style="margin-left:8px;">添加后仍需点“保存模型配置”</span>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>技能工具管理</h2>
+            <p>默认技能可按账号启用或禁用；自定义技能通过 HTTP 请求调用，安答会把任务文本作为 task 参数发送。所有设置仅对当前账号生效。</p>
+            <div id="tool-msg"></div>
+
+            <h3>默认技能</h3>
+            <div class="tool-list" id="default-tool-list"></div>
+
+            <h3>自定义技能</h3>
+            <div class="tool-list" id="custom-tool-list"></div>
+
+            <form class="tool-form" id="tool-form">
+                <div class="full"><h3 id="tool-form-title">新增自定义技能</h3></div>
+                <input type="text" id="tool-name" placeholder="技能名称，如 weather_query" maxlength="64" required>
+                <select id="tool-method">
+                    <option value="POST">POST</option>
+                    <option value="GET">GET</option>
+                </select>
+                <input type="text" id="tool-endpoint" placeholder="https://api.example.com/v1/tool" required>
+                <input type="password" id="tool-key" placeholder="API Key（可选，留空保持原值）">
+                <input type="number" id="tool-timeout" placeholder="超时秒数 1~60" value="15" min="1" max="60">
+                <textarea class="full" id="tool-desc" placeholder="技能描述：告诉模型什么时候调用这个技能" required></textarea>
+                <textarea class="full" id="tool-body" placeholder='请求体模板 JSON，如 {"source":"anda"}'>{}</textarea>
+                <div class="full tool-form-actions">
+                    <label><input type="checkbox" id="tool-enabled" checked> 启用</label>
+                    <button type="submit" class="btn btn-secondary btn-small" id="tool-submit">添加技能</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="tool-cancel" style="display:none;">取消编辑</button>
                 </div>
             </form>
         </section>
@@ -735,9 +780,217 @@
             }
         });
 
+        let toolConfig = { default_tools: [], custom_tools: [] };
+        let editingToolId = '';
+
+        function showToolMsg(text, ok = false) {
+            const box = $('tool-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function applyToolView(data) {
+            toolConfig = data || { default_tools: [], custom_tools: [] };
+            renderTools();
+        }
+
+        function renderTools() {
+            const defaultList = $('default-tool-list');
+            const defaults = toolConfig.default_tools || [];
+            defaultList.innerHTML = defaults.length ? defaults.map(tool => `
+                <div class="tool-item">
+                    <div class="tool-item-head">
+                        <span class="tool-name">${escapeHtml(tool.name)}</span>
+                        <span class="badge ${tool.enabled ? '' : 'off'}">${tool.enabled ? '启用中' : '已禁用'}</span>
+                        <span class="badge custom">默认技能</span>
+                        <div class="tool-actions">
+                            <button type="button" class="btn btn-ghost btn-small" data-default-toggle="${escapeHtml(tool.name)}" data-enabled="${tool.enabled ? 'false' : 'true'}">${tool.enabled ? '禁用' : '启用'}</button>
+                        </div>
+                    </div>
+                    <div class="tool-desc">${escapeHtml(tool.desc || '')}</div>
+                </div>
+            `).join('') : '<div class="kb-empty">暂无默认技能</div>';
+
+            defaultList.querySelectorAll('[data-default-toggle]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const name = button.dataset.defaultToggle;
+                    const enabled = button.dataset.enabled === 'true';
+                    button.disabled = true;
+                    const res = await api(`/settings/tools/default/${encodeURIComponent(name)}/toggle`, {
+                        method: 'POST',
+                        body: JSON.stringify({ enabled }),
+                    });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showToolMsg(res.data.message || res.data.detail || '操作失败');
+                        button.disabled = false;
+                        return;
+                    }
+                    applyToolView(res.data.data);
+                    showToolMsg(res.data.message || '已更新', true);
+                });
+            });
+
+            const customList = $('custom-tool-list');
+            const customs = toolConfig.custom_tools || [];
+            customList.innerHTML = customs.length ? customs.map(tool => `
+                <div class="tool-item">
+                    <div class="tool-item-head">
+                        <span class="tool-name">${escapeHtml(tool.name)}</span>
+                        <span class="badge ${tool.enabled ? '' : 'off'}">${tool.enabled ? '启用中' : '已禁用'}</span>
+                        <span class="badge custom">自定义</span>
+                        <span class="configured ${tool.has_api_key ? '' : 'off'}">${tool.has_api_key ? 'Key 已配置' : '无 Key'}</span>
+                        <div class="tool-actions">
+                            <button type="button" class="btn btn-ghost btn-small" data-custom-toggle="${escapeHtml(tool.id)}" data-enabled="${tool.enabled ? 'false' : 'true'}">${tool.enabled ? '禁用' : '启用'}</button>
+                            <button type="button" class="btn btn-ghost btn-small" data-custom-edit="${escapeHtml(tool.id)}">编辑</button>
+                            <button type="button" class="btn btn-ghost btn-small" data-custom-delete="${escapeHtml(tool.id)}">删除</button>
+                        </div>
+                    </div>
+                    <div class="tool-desc">${escapeHtml(tool.desc || '')}</div>
+                    <div class="tool-desc">${escapeHtml(tool.method || 'POST')} · ${escapeHtml(tool.endpoint || '')}</div>
+                </div>
+            `).join('') : '<div class="kb-empty">还没有自定义技能，在下方添加</div>';
+
+            customList.querySelectorAll('[data-custom-toggle]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const id = button.dataset.customToggle;
+                    const enabled = button.dataset.enabled === 'true';
+                    button.disabled = true;
+                    const res = await api(`/settings/tools/custom/${encodeURIComponent(id)}/toggle`, {
+                        method: 'POST',
+                        body: JSON.stringify({ enabled }),
+                    });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showToolMsg(res.data.message || res.data.detail || '操作失败');
+                        button.disabled = false;
+                        return;
+                    }
+                    applyToolView(res.data.data);
+                    showToolMsg(res.data.message || '已更新', true);
+                });
+            });
+
+            customList.querySelectorAll('[data-custom-edit]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const tool = (toolConfig.custom_tools || []).find(item => item.id === button.dataset.customEdit);
+                    if (tool) fillToolForm(tool);
+                });
+            });
+
+            customList.querySelectorAll('[data-custom-delete]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    if (!confirm('确定删除这个自定义技能吗？')) return;
+                    const id = button.dataset.customDelete;
+                    const res = await api(`/settings/tools/custom/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    if (handleAuthFailure(res.status)) return;
+                    if (!res.ok || res.data.code !== 0) {
+                        showToolMsg(res.data.message || res.data.detail || '删除失败');
+                        return;
+                    }
+                    if (editingToolId === id) resetToolForm();
+                    applyToolView(res.data.data);
+                    showToolMsg(res.data.message || '已删除', true);
+                });
+            });
+        }
+
+        function resetToolForm() {
+            editingToolId = '';
+            $('tool-form').reset();
+            $('tool-name').value = '';
+            $('tool-desc').value = '';
+            $('tool-endpoint').value = '';
+            $('tool-key').value = '';
+            $('tool-body').value = '{}';
+            $('tool-timeout').value = '15';
+            $('tool-method').value = 'POST';
+            $('tool-enabled').checked = true;
+            $('tool-form-title').textContent = '新增自定义技能';
+            $('tool-submit').textContent = '添加技能';
+            $('tool-cancel').style.display = 'none';
+        }
+
+        function fillToolForm(tool) {
+            editingToolId = tool.id;
+            $('tool-name').value = tool.name || '';
+            $('tool-desc').value = tool.desc || '';
+            $('tool-endpoint').value = tool.endpoint || '';
+            $('tool-key').value = '';
+            $('tool-key').placeholder = tool.has_api_key ? '留空保持原值' : 'API Key（可选）';
+            $('tool-method').value = tool.method || 'POST';
+            $('tool-timeout').value = tool.timeout || 15;
+            $('tool-body').value = JSON.stringify(tool.body_template || {}, null, 2);
+            $('tool-enabled').checked = tool.enabled !== false;
+            $('tool-form-title').textContent = '编辑自定义技能';
+            $('tool-submit').textContent = '更新技能';
+            $('tool-cancel').style.display = 'inline-block';
+            $('tool-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        async function loadTools() {
+            const res = await api('/settings/tools');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showToolMsg(res.data.message || res.data.detail || '技能列表读取失败');
+                return;
+            }
+            applyToolView(res.data.data);
+        }
+
+        $('tool-cancel').addEventListener('click', resetToolForm);
+
+        $('tool-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const bodyText = $('tool-body').value.trim();
+            let bodyTemplate = {};
+            if (bodyText) {
+                try { bodyTemplate = JSON.parse(bodyText); } catch {
+                    showToolMsg('请求体模板必须是合法 JSON');
+                    return;
+                }
+            }
+            const payload = {
+                name: $('tool-name').value.trim(),
+                desc: $('tool-desc').value.trim(),
+                endpoint: $('tool-endpoint').value.trim(),
+                method: $('tool-method').value,
+                api_key: $('tool-key').value.trim(),
+                body_template: bodyTemplate,
+                timeout: Number($('tool-timeout').value || 15),
+                enabled: $('tool-enabled').checked,
+            };
+            const btn = $('tool-submit');
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                const url = editingToolId
+                    ? `/settings/tools/custom/${encodeURIComponent(editingToolId)}`
+                    : '/settings/tools/custom';
+                const res = await api(url, {
+                    method: editingToolId ? 'PUT' : 'POST',
+                    body: JSON.stringify(payload),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showToolMsg(res.data.message || res.data.detail || '保存失败');
+                    return;
+                }
+                applyToolView(res.data.data);
+                resetToolForm();
+                showToolMsg(res.data.message || '已保存', true);
+            } catch {
+                showToolMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = editingToolId ? '更新技能' : '添加技能';
+            }
+        });
+
         loadProfile();
         loadModelConfig();
         loadKnowledge();
+        loadTools();
     </script>
 </body>
 </html>
