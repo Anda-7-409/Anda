@@ -7,23 +7,22 @@
 #   校验不过自动滑到候选链下一个模型，全部失败才带着最后结果并标记 uncertain 交上游说明不确定性。
 import base64
 import logging
-import re
 import time
 from pathlib import Path
 
 from AI import model_router, prompts
 from Backend.service import upload_service
+from tool import course_ocr
 
 log = logging.getLogger("anda.image_understand")
 
 _MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
          ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp"}
 
-# 问题里命中这些词才走课表专用提示词/表格校验；普通"描述这张图"仍走原问题，不强行吐表格
-_SCHEDULE_KEYS = ("课表", "表格", "课程", "星期", "节次", "教室", "schedule", "table")
-
-_TR = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S | re.I)
-_TD = re.compile(r"<(td|th)[^>]*>(.*?)</\1>", re.S | re.I)
+# 兼容旧引用：纯逻辑已抽到 tool/course_ocr.py
+_SCHEDULE_KEYS = course_ocr._SCHEDULE_KEYS
+_TR = course_ocr._TR
+_TD = course_ocr._TD
 
 
 def _ref_name(ref) -> str:
@@ -34,45 +33,19 @@ def _ref_name(ref) -> str:
 
 
 def sanitize_ocr_output(text: str) -> str:
-    # 1. 剥离 <table> 前的残片闭合标签（如 </img></p></td></tr></table> 与 ```html 围栏残渣）；
-    #    正则字符类刻意排除中文，正文以中文开头时不会误伤
-    text = re.sub(r"^(?:</?\w+>|\s|[^\u4e00-\u9fa5<|])*<table", "<table", text)
-    # 2. 清理 <sup>/<sub>/<img>/<p>/<b>/<strong> 等内联垃圾标签（\b 防止 <pre> 被 <p> 误伤；保留其中文字）
-    text = re.sub(r"</?(sup|sub|img|p|b|strong)\b[^>]*>", "", text, flags=re.I)
-    # 3. 去掉 //数字 之类的角标残渣
-    text = re.sub(r"//\d+", "", text)
-    return text.strip()
+    return course_ocr.sanitize_ocr_output(text)
 
 
 def _empty_cell(inner: str) -> bool:
-    # 格子内文剥掉 <br>/&nbsp;/空白后不剩字才算空——带内容的格子再多余也不能删（删了才是真坍缩）
-    return not re.sub(r"<br\s*/?>|&nbsp;?|\s", "", inner, flags=re.I).strip()
+    return course_ocr._empty_cell(inner)
 
 
 def normalize_table_rows(html: str, n_header_cols: int) -> str:
-    """每行裁剪到表头列数，去掉尾部多余的空 <td>（实测模型会多挂 1~2 个空格子导致列数不齐）"""
-    out, last = [], 0
-    for m in _TR.finditer(html):
-        out.append(html[last:m.start()])
-        cells = [(c.group(0), c.group(2)) for c in _TD.finditer(m.group(1))]  # (整格, 内文)
-        if len(cells) > n_header_cols:
-            kept = list(cells)
-            while len(kept) > n_header_cols and _empty_cell(kept[-1][1]):
-                kept.pop()
-            out.append(f"<tr>{''.join(c[0] for c in kept)}</tr>")
-        else:
-            out.append(m.group(0))
-        last = m.end()
-    out.append(html[last:])
-    return "".join(out)
+    return course_ocr.normalize_table_rows(html, n_header_cols)
 
 
 def validate_table_alignment(text: str, n_header_cols: int) -> bool:
-    # 逐行数格子：任何一行与表头列数不符即判失败（列坍缩/多挂空格都逃不掉）
-    rows = _TR.findall(text)
-    if not rows:
-        return True  # 非 HTML 表格内容不校验
-    return all(len(_TD.findall(r)) == n_header_cols for r in rows)
+    return course_ocr.validate_table_alignment(text, n_header_cols)
 
 
 def _model_type(model_id: str) -> str:
@@ -133,15 +106,14 @@ def image_understand_tool(utterance="", user_id=None, refs=None, **_) -> dict:
         if not answer.strip():
             log.warning("视觉候选清洗后为空 -> %s，降级下一个候选 (。•́︿•̀。)", mid)
             continue
-        rows = _TR.findall(answer)
-        if schedule_mode and rows:
-            ncols = len(_TD.findall(rows[0]))   # 表头列数以首行为准
-            answer = normalize_table_rows(answer, ncols)
-            if not validate_table_alignment(answer, ncols):
-                log.warning("%s 输出校验失败（列坍缩/列数不齐，耗时 %.1fs），降级下一个候选 (＞﹏＜)",
-                            mid, time.monotonic() - t0)
+        if schedule_mode:
+            evaluation = course_ocr.evaluate_output(answer)
+            if not evaluation.get("ok"):
+                log.warning("%s 课表输出校验失败：%s（耗时 %.1fs），降级下一个候选 (＞﹏＜)",
+                            mid, evaluation.get("reason") or "未知原因", time.monotonic() - t0)
                 last_answer, last_provider = answer, provider
                 continue
+            answer = evaluation.get("normalized") or answer
         log.info("视觉模型命中且校验通过 -> %s（%s 提示词，耗时 %.1fs）ヾ(≧▽≦*)o",
                  mid, mtype, time.monotonic() - t0)
         return {"ok": True, "image": p.name, "provider": provider, "answer": answer}

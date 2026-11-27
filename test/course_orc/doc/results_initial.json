@@ -1,0 +1,250 @@
+{
+  "architecture": "legacy",
+  "summary": {
+    "total": 29,
+    "passed": 14,
+    "failed": 15
+  },
+  "cases": [
+    {
+      "category": "架构",
+      "case": "使用独立课表识别模块",
+      "expected": "modular",
+      "actual": "legacy",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "架构",
+      "case": "提供统一评估入口 evaluate_table",
+      "expected": true,
+      "actual": false,
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "架构",
+      "case": "提供 VLM JSON 评估入口",
+      "expected": true,
+      "actual": false,
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "清洗",
+      "case": "剥离 markdown 代码围栏",
+      "expected": true,
+      "actual": false,
+      "passed": false,
+      "note": "输出结尾：</table>\n```"
+    },
+    {
+      "category": "清洗",
+      "case": "清理内联垃圾标签与角标",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "归一化",
+      "case": "删除行尾多余空单元格",
+      "expected": [
+        8,
+        8,
+        8
+      ],
+      "actual": [
+        8,
+        8,
+        8
+      ],
+      "passed": true,
+      "note": "[8, 9, 8]"
+    },
+    {
+      "category": "归一化",
+      "case": "非空多余单元格不应被删除",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "[8, 9, 8]"
+    },
+    {
+      "category": "校验",
+      "case": "合法 8 列表格",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "校验",
+      "case": "列坍缩表格",
+      "expected": false,
+      "actual": false,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "校验",
+      "case": "无表格文本",
+      "expected": false,
+      "actual": true,
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "合法课表",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "多余空列可修复",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "列坍缩拒绝",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "缺少星期表头拒绝",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "无表格拒绝",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "VLM合法JSON",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "统一评估",
+      "case": "VLM缺列JSON",
+      "expected": "evaluate_*",
+      "actual": "missing",
+      "passed": false,
+      "note": ""
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "OCR 先数表头列数",
+      "expected": true,
+      "actual": false,
+      "passed": false,
+      "note": "缺少：先数清表头列数"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "OCR 禁止合并单元格",
+      "expected": true,
+      "actual": false,
+      "passed": false,
+      "note": "缺少：不要合并单元格"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "OCR 空 td 规则",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：<td></td>"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "OCR 禁止左移",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：向左移动"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "OCR 只输出 table",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：只输出一个 <table>"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM headers 字段",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：headers"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM schedule 字段",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：schedule"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM cells 字段",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：cells"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM 空值用 null",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：null"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM 逐列检查",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：逐列"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM 禁止合并单元格",
+      "expected": true,
+      "actual": false,
+      "passed": false,
+      "note": "缺少：不要合并单元格"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "VLM 不确定标注",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：？"
+    }
+  ]
+}

@@ -6,6 +6,31 @@
 
 ## 版本记录
 
+### 2026-11-27 · 课表 OCR 准确度测试与架构优化
+
+#### 本次内容
+
+- 新增 `test/course_orc/doc/` 测试归档，包含测试脚本、优化前后结果和完整说明文档。
+- 新增 `tool/course_ocr.py`，把课表清洗、归一化、校验与统一评估从 `image_understand` 中拆出。
+- `image_understand` 保留兼容接口，主流程改用 `course_ocr.evaluate_output`，并输出具体校验失败原因。
+- 修复 markdown 代码围栏尾部残留、无表格文本被误放行的问题。
+- 优化 `AI/prompt.json` 中 `image_understand.ocr_transcribe` 与 `image_understand.vlm_schedule`：
+  - 先数清表头列数；
+  - 不要合并单元格；
+  - 空 td 与 null 规则；
+  - 逐行/逐列自查。
+- 测试结果从优化前 `14/29` 提升至优化后 `29/29`。
+- 相关错误记录见 `doc/mistake.md` E14、E15。
+
+#### 验证结果
+
+- Python 语法检查：通过。
+- `AI/prompt.json` 格式检查：通过。
+- 初始测试：29 项，14 通过，15 失败。
+- 最终测试：29 项，29 通过，0 失败。
+
+***
+
 ### 2026-11-27 · 提醒功能准确度测试与提示词优化
 
 #### 本次内容
