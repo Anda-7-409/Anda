@@ -5,6 +5,8 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 13 | 2026-11-27 | 提醒测试脚本路径层级与 mock 返回类型错误 | 【已解决】 | [E13](#e13-2026-11-27--提醒测试脚本错误已解决) |
+| 12 | 2026-11-27 | 提醒时间格式校验过宽且提示词规则覆盖不足 | 【已解决】 | [E12](#e12-2026-11-27--提醒时间校验与提示词不足已解决) |
 | 11 | 2026-11-27 | 设置页技能折叠面板与知识库卡片贴边，出现视觉重叠 | 【已解决】 | [E11](#e11-2026-11-27--设置页折叠面板布局重叠已解决) |
 | 10 | 2026-11-27 | FastAPI 默认 `/docs` 与业务文档接口冲突，文档中心显示“文档列表读取失败” | 【已解决】 | [E10](#e10-2026-11-27--fastapi-默认-docs-路由冲突已解决) |
 | 9 | 2026-11-27 | 数据库迁移验证命令中 PowerShell 引号与 SQLAlchemy 2.x 参数绑定使用错误 | 【已解决】 | [E9](#e9-2026-11-27--数据库迁移验证命令错误已解决) |
@@ -16,6 +18,48 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E13：2026-11-27 · 提醒测试脚本错误【已解决】
+
+**现象**：初次执行 `test/reminder/doc/test_reminder_accuracy.py` 时报：
+
+- `ModuleNotFoundError: No module named 'Backend'`；
+- 修正路径后又报 `AttributeError: 'types.SimpleNamespace' object has no attribute 'get'`。
+
+**根因**：
+
+- 脚本位于 `test/reminder/doc/`，项目根目录应为 `parents[3]`，初版误写为 `parents[2]`；
+- mock 的 `model_router.chat` 返回了 `SimpleNamespace`，而 `set_tool` 期望返回 dict 类型的 message。
+
+**解决**：
+
+- 将 `sys.path` 修正为 `Path(__file__).resolve().parents[3]`；
+- mock 返回改为 `{"content": json.dumps(payload, ensure_ascii=False)}`。
+
+**验证**：测试脚本成功执行并输出 `results_initial.json`。
+
+---
+
+## E12：2026-11-27 · 提醒时间校验与提示词不足【已解决】
+
+**现象**：初始测试 39 项中 10 项失败：
+
+- `24:00`、`12:60`、`99:99`、`2026-02-30 10:00` 被时间格式校验接受；
+- 提示词缺少上午/下午/晚上映射、相对时间向上取整、重复提醒限制、X月X日识别、多事项澄清、提醒内容去噪等规则。
+
+**根因**：
+
+- `_check_time()` 仅做正则匹配，没有校验小时/分钟范围和日期真实性；
+- `REMIND_PROMPT` 规则分散在示例和简短说明中，没有形成完整可执行规则集。
+
+**解决**：
+
+- `_check_time()` 对 `HH:MM` 增加小时 0~23、分钟 0~59 校验；对日期时间使用 `datetime.strptime` 校验；
+- 重写 `REMIND_PROMPT`，按输出约束、字段定义、时间规则、内容规则与示例组织；新增 10 条时间规则和 6 条内容规则。
+
+**验证**：优化后测试结果 `39/39` 通过，详见 `test/reminder/doc/results_final.json`。
 
 ---
 

@@ -1,0 +1,404 @@
+{
+  "fixed_now": "2026-11-27 10:00",
+  "summary": {
+    "total": 39,
+    "passed": 39,
+    "failed": 0
+  },
+  "cases": [
+    {
+      "category": "时间格式",
+      "case": "09:30",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "标准两小时位"
+    },
+    {
+      "category": "时间格式",
+      "case": "9:05",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "一位小时"
+    },
+    {
+      "category": "时间格式",
+      "case": "23:59",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "当天最晚分钟"
+    },
+    {
+      "category": "时间格式",
+      "case": "24:00",
+      "expected": false,
+      "actual": false,
+      "passed": true,
+      "note": "小时越界"
+    },
+    {
+      "category": "时间格式",
+      "case": "12:60",
+      "expected": false,
+      "actual": false,
+      "passed": true,
+      "note": "分钟越界"
+    },
+    {
+      "category": "时间格式",
+      "case": "99:99",
+      "expected": false,
+      "actual": false,
+      "passed": true,
+      "note": "双越界"
+    },
+    {
+      "category": "时间格式",
+      "case": "2026-11-27 08:05",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "日期时间"
+    },
+    {
+      "category": "时间格式",
+      "case": "2026-02-30 10:00",
+      "expected": false,
+      "actual": false,
+      "passed": true,
+      "note": "不存在的日期"
+    },
+    {
+      "category": "时间格式",
+      "case": "abc",
+      "expected": false,
+      "actual": false,
+      "passed": true,
+      "note": "非时间文本"
+    },
+    {
+      "category": "触发时机",
+      "case": "到期窗口 at <= now <= at+30min",
+      "expected": [
+        "15分钟前",
+        "今日日期时间",
+        "整点提醒"
+      ],
+      "actual": [
+        "15分钟前",
+        "今日日期时间",
+        "整点提醒"
+      ],
+      "passed": true,
+      "note": "固定当前时刻 2026-11-27 10:00"
+    },
+    {
+      "category": "解析入库",
+      "case": "明早8点提醒我交高数作业",
+      "expected": {
+        "reminder_type": "交高数作业",
+        "reminder_time": "2026-11-28 08:00"
+      },
+      "actual": {
+        "id": 1,
+        "reminder_type": "交高数作业",
+        "reminder_time": "2026-11-28 08:00",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "30分钟后提醒我做下一版",
+      "expected": {
+        "reminder_type": "做下一版",
+        "reminder_time": "2026-11-27 10:30"
+      },
+      "actual": {
+        "id": 2,
+        "reminder_type": "做下一版",
+        "reminder_time": "2026-11-27 10:30",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "今天9点提醒我开会",
+      "expected": {
+        "reminder_type": "开会",
+        "reminder_time": "2026-11-28 09:00"
+      },
+      "actual": {
+        "id": 3,
+        "reminder_type": "开会",
+        "reminder_time": "2026-11-28 09:00",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "下午3点半提醒我取快递",
+      "expected": {
+        "reminder_type": "取快递",
+        "reminder_time": "2026-11-27 15:30"
+      },
+      "actual": {
+        "id": 4,
+        "reminder_type": "取快递",
+        "reminder_time": "2026-11-27 15:30",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "后天上午10点提醒我体检",
+      "expected": {
+        "reminder_type": "体检",
+        "reminder_time": "2026-11-29 10:00"
+      },
+      "actual": {
+        "id": 5,
+        "reminder_type": "体检",
+        "reminder_time": "2026-11-29 10:00",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "12月1日14点提醒我交材料",
+      "expected": {
+        "reminder_type": "交材料",
+        "reminder_time": "2026-12-01 14:00"
+      },
+      "actual": {
+        "id": 6,
+        "reminder_type": "交材料",
+        "reminder_time": "2026-12-01 14:00",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "23:59提醒我提交报告",
+      "expected": {
+        "reminder_type": "提交报告",
+        "reminder_time": "2026-11-27 23:59"
+      },
+      "actual": {
+        "id": 7,
+        "reminder_type": "提交报告",
+        "reminder_time": "2026-11-27 23:59",
+        "is_done": 0
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "每周一提醒我开会",
+      "expected": {
+        "ok": false,
+        "code": 14
+      },
+      "actual": {
+        "ok": false,
+        "code": 14
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "提醒我喝水",
+      "expected": {
+        "ok": false,
+        "code": 14
+      },
+      "actual": {
+        "ok": false,
+        "code": 14
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "解析入库",
+      "case": "10点提醒我",
+      "expected": {
+        "ok": false,
+        "code": 14
+      },
+      "actual": {
+        "ok": false,
+        "code": 14
+      },
+      "passed": true,
+      "note": "mock 模型输出 + 真实字段校验/入库"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "只输出 JSON",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：只输出 JSON 本身"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "严格时间格式",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：HH:MM"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "日期时间格式",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：YYYY-MM-DD HH:MM"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "上午下午映射",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：上午/下午/晚上"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "相对时间向上取整",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：向上取整"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "不支持重复提醒",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：暂不支持重复提醒"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "X月X日识别",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：X月X日"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "多事项需澄清",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：多个事项"
+    },
+    {
+      "category": "提示词覆盖",
+      "case": "提醒内容去噪",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少规则标记：不要包含"
+    },
+    {
+      "category": "通知内容",
+      "case": "普通提醒前缀",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：⏰ 时间到啦："
+    },
+    {
+      "category": "通知内容",
+      "case": "课前提醒前缀",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：📚 课前提醒（还有10分钟上课）："
+    },
+    {
+      "category": "通知内容",
+      "case": "通知去重标签",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：tag: 'reminder-' + r.id"
+    },
+    {
+      "category": "通知内容",
+      "case": "系统通知标题",
+      "expected": true,
+      "actual": true,
+      "passed": true,
+      "note": "缺少：⏰ 安答提醒"
+    },
+    {
+      "category": "通知内容",
+      "case": "通知正文拼接",
+      "expected": "交作业（10:00）",
+      "actual": "交作业（10:00）",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "通知内容",
+      "case": "通知正文拼接",
+      "expected": "喝水",
+      "actual": "喝水",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "课前提醒边界",
+      "case": "课前10分钟",
+      "expected": 1,
+      "actual": 1,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "课前提醒边界",
+      "case": "上课整点",
+      "expected": 1,
+      "actual": 1,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "课前提醒边界",
+      "case": "课前11分钟",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "课前提醒边界",
+      "case": "上课后1分钟",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    }
+  ]
+}

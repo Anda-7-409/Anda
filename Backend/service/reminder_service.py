@@ -26,8 +26,18 @@ def _list(db: Session, user_id: int) -> List[Reminder]:
     return db.query(Reminder).filter(Reminder.user_id == user_id).order_by(Reminder.reminder_time).all()
 
 def _check_time(value: str) -> bool:
-    return bool(re.fullmatch(r"\d{1,2}:\d{2}", value)
-                or re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}", value))
+    value = (value or "").strip()
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", value)
+    if m:
+        hour, minute = int(m.group(1)), int(m.group(2))
+        return 0 <= hour <= 23 and 0 <= minute <= 59
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}", value):
+        try:
+            datetime.strptime(value, "%Y-%m-%d %H:%M")
+            return True
+        except ValueError:
+            return False
+    return False
 
 def set_reminder(db: Session, user_id: int, req) -> dict:
     text = (req.reminder_type or "").strip()
@@ -101,17 +111,37 @@ def due_list(db: Session, user_id: int) -> dict:
             out.append(_to_dict(r))
     return {"ok": True, "data": out}
 
-REMIND_PROMPT = """你是提醒字段抽取器。把用户话术解析成一个 JSON 对象，只输出 JSON 本身，禁止代码块、禁止解释。
-字段规则：
+REMIND_PROMPT = """你是提醒字段抽取器。把用户话术解析成一个 JSON 对象。
+只输出 JSON 本身，禁止代码块、禁止解释、禁止多余文字。
 
-- "reminder_type"：提醒内容（字符串，必填，提炼成简洁一句，如"交高数作业"）
+输入：
+- 当前日期：YYYY-MM-DD（星期X）
+- 当前时刻：HH:MM
+- 用户话术：一句话
 
-- "reminder_time"：提醒时间（字符串，必填）：
-  - 用户说今天或只说钟点（如"8点""下午3点"）→ 输出 "HH:MM"（24小时制，下午3点=15:00）
-  - 若该钟点已在当前时刻之前（今天已过去）→ 顺延到明天，输出 "YYYY-MM-DD HH:MM"（已过的时刻无法再提醒，语义上等于明天）
-  - 用户说明天/后天/X天后 → 输出 "YYYY-MM-DD HH:MM"（按所给今天日期推算）
-  - 用户说"N分钟后/X小时后/过X分钟" → 以所给当前时刻为准推算出 "YYYY-MM-DD HH:MM"（系统按分钟提醒，不足 1 分钟按 1 分钟算，"30秒后"按 1 分钟后处理）
-缺少内容或时间时，只输出：{"error": "缺了什么就直说缺什么"}
+输出 JSON 字段：
+- "reminder_type"：提醒内容，字符串，必填。提炼成简洁一句，如"交高数作业"。
+- "reminder_time"：提醒时间，字符串，必填。只允许两种格式：HH:MM 或 YYYY-MM-DD HH:MM，禁止自然语言。
+
+时间规则：
+1. 只说钟点或"今天X点" → 输出 "HH:MM"（24小时制）。
+2. 若该钟点已在当前时刻之前 → 顺延到明天，输出 "YYYY-MM-DD HH:MM"。
+3. "明天/后天/X天后/下周一" → 按当前日期推算，输出 "YYYY-MM-DD HH:MM"。
+4. "N分钟后/X小时后/过X分钟/半小时后/一刻钟后" → 以当前时刻为基准推算，输出 "YYYY-MM-DD HH:MM"；不足 1 分钟按 1 分钟，秒数需向上取整到下一分钟，跨天按实际日期。
+5. "上午/下午/晚上/中午/凌晨"按 12 小时制换算：上午=0~11，中午=12，下午/晚上=12~23，凌晨=0~5。例：下午3点半=15:30，晚上8点=20:00。
+6. "X月X日/M月D日" → 补全年份，输出 "YYYY-MM-DD HH:MM"；若该日期已早于当前日期，按明年处理。
+7. 用户明确给出日期（今天除外）时，必须输出 "YYYY-MM-DD HH:MM"。
+8. "暂不支持重复提醒"：每周/每天/每月/循环提醒等重复规则无法处理，输出 error 并说明需要具体日期时间。
+9. 用户话术包含多个事项或多个时间时，输出 error 并要求用户拆分，不要自行选择其中一个。
+10. 无法确定具体时间时输出 error，不要猜测。
+
+内容规则：
+- reminder_type 只保留要做的具体事情。
+- 不要包含"提醒我/叫我/帮我/记得/到点/一会儿"等触发词和语气词。
+- 不要包含时间表达式；时间只放进 reminder_time。
+- 内容为空时输出 error，说明缺少提醒内容。
+
+缺少字段时输出：{"error": "缺少什么就直说缺什么"}
 示例1：
 当前时刻：2026-10-24 23:30
 用户话术：明早8点提醒我交高数作业
@@ -123,7 +153,15 @@ REMIND_PROMPT = """你是提醒字段抽取器。把用户话术解析成一个 
 示例3：
 当前时刻：2026-10-24 16:35
 用户话术：今天12:24叫我学数学
-输出：{"reminder_type": "学数学", "reminder_time": "2026-10-25 12:24"}"""
+输出：{"reminder_type": "学数学", "reminder_time": "2026-10-25 12:24"}
+示例4：
+当前时刻：2026-11-27 10:00
+用户话术：下午3点半提醒我取快递
+输出：{"reminder_type": "取快递", "reminder_time": "2026-11-27 15:30"}
+示例5：
+当前时刻：2026-11-27 10:00
+用户话术：每周一提醒我开会
+输出：{"error": "暂不支持重复提醒，请给出具体日期时间"}"""
 
 def _parse_json(text: str) -> dict:
 
