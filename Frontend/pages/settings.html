@@ -112,6 +112,31 @@
         .tool-form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         #tool-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
         #tool-msg:empty { display: none; }
+
+        .section-collapsible { border: 1px solid rgba(255,255,255,.8); border-radius: 16px; background: #fff; margin: 0 0 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(26,115,232,.10), 0 4px 12px rgba(26,115,232,.10), 0 20px 40px rgba(26,115,232,.14); }
+        .section-collapsible > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; cursor: pointer; list-style: none; user-select: none; transition: background .15s ease; }
+        .section-collapsible > summary:hover { background: #f6f9ff; }
+        .section-collapsible > summary::-webkit-details-marker { display: none; }
+        .section-collapsible > summary::after { content: '＋'; font-size: 18px; color: #1a73e8; line-height: 1; }
+        .section-collapsible[open] > summary { border-bottom: 1px solid #eef0f3; background: #f6f9ff; }
+        .section-collapsible[open] > summary::after { content: '－'; }
+        .section-title { font-size: 16px; font-weight: 700; color: #222; }
+        .section-hint { font-size: 12px; color: #999; }
+        .collapsible-body { padding: 18px 24px 22px; }
+        .collapsible-body p { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
+        .collapsible-body h3 { font-size: 14px; color: #333; margin: 18px 0 10px; }
+        .section-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+
+        .form-dialog { border: none; border-radius: 16px; padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-shadow: 0 24px 64px rgba(16,24,40,.28); }
+        .form-dialog::backdrop { background: rgba(16,24,40,.46); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        .dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #fff; border-bottom: 1px solid #eef0f3; }
+        .dialog-head h3 { font-size: 16px; color: #222; }
+        .dialog-close { border: none; background: #f5f7fa; color: #666; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+        .dialog-close:hover { background: #eef0f3; }
+        .dialog-form { padding: 18px 20px 20px; margin: 0; border-top: none; }
+        .dialog-form .full { grid-column: 1 / -1; }
+        .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+        .dialog-tip { font-size: 12px; color: #999; line-height: 1.6; }
     </style>
 </head>
 <body>
@@ -139,57 +164,33 @@
             <div class="model-toolbar">
                 <button type="button" class="btn btn-ghost btn-small" id="model-reload">重新读取</button>
                 <button type="button" class="btn btn-ghost btn-small" id="model-probe">模型可用性检测</button>
+                <button type="button" class="btn btn-ghost btn-small" id="model-add">添加模型</button>
                 <button type="button" class="btn btn-secondary btn-small" id="model-save">保存模型配置</button>
             </div>
             <div class="probe-summary" id="probe-summary"></div>
             <div class="model-list" id="model-list"></div>
-
-            <form class="custom-form" id="custom-model-form">
-                <div class="full"><h3>新增自定义模型</h3></div>
-                <input type="text" id="custom-id" placeholder="模型 ID，如 my-qwen" required>
-                <input type="text" id="custom-name" placeholder="model_name，如 Qwen/Qwen3-8B">
-                <input type="text" id="custom-provider" placeholder="provider，默认 custom">
-                <input type="text" id="custom-endpoint" placeholder="https://api.example.com/v1/chat/completions" required>
-                <input type="text" id="custom-key-env" placeholder="Key 环境变量名，留空自动生成；填 - 表示无需 Key">
-                <input type="password" id="custom-key" placeholder="该模型的 API Key（可选，仅本账号保存）">
-                <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,vision:5" required>
-                <div class="full">
-                    <button type="submit" class="btn btn-ghost btn-small">添加到列表（暂存）</button>
-                    <span class="configured off" style="margin-left:8px;">添加后仍需点“保存模型配置”</span>
-                </div>
-            </form>
         </section>
 
-        <section class="card">
-            <h2>技能工具管理</h2>
-            <p>默认技能可按账号启用或禁用；自定义技能通过 HTTP 请求调用，安答会把任务文本作为 task 参数发送。所有设置仅对当前账号生效。</p>
-            <div id="tool-msg"></div>
+        <details class="section-collapsible" id="tools-section">
+            <summary>
+                <span class="section-title">技能工具管理</span>
+                <span class="section-hint">默认收起，点击展开</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>默认技能可按账号启用或禁用；自定义技能通过 HTTP 请求调用，安答会把任务文本作为 task 参数发送。所有设置仅对当前账号生效。</p>
+                <div id="tool-msg"></div>
 
-            <h3>默认技能</h3>
-            <div class="tool-list" id="default-tool-list"></div>
-
-            <h3>自定义技能</h3>
-            <div class="tool-list" id="custom-tool-list"></div>
-
-            <form class="tool-form" id="tool-form">
-                <div class="full"><h3 id="tool-form-title">新增自定义技能</h3></div>
-                <input type="text" id="tool-name" placeholder="技能名称，如 weather_query" maxlength="64" required>
-                <select id="tool-method">
-                    <option value="POST">POST</option>
-                    <option value="GET">GET</option>
-                </select>
-                <input type="text" id="tool-endpoint" placeholder="https://api.example.com/v1/tool" required>
-                <input type="password" id="tool-key" placeholder="API Key（可选，留空保持原值）">
-                <input type="number" id="tool-timeout" placeholder="超时秒数 1~60" value="15" min="1" max="60">
-                <textarea class="full" id="tool-desc" placeholder="技能描述：告诉模型什么时候调用这个技能" required></textarea>
-                <textarea class="full" id="tool-body" placeholder='请求体模板 JSON，如 {"source":"anda"}'>{}</textarea>
-                <div class="full tool-form-actions">
-                    <label><input type="checkbox" id="tool-enabled" checked> 启用</label>
-                    <button type="submit" class="btn btn-secondary btn-small" id="tool-submit">添加技能</button>
-                    <button type="button" class="btn btn-ghost btn-small" id="tool-cancel" style="display:none;">取消编辑</button>
+                <div class="section-toolbar">
+                    <button type="button" class="btn btn-secondary btn-small" id="tool-add">添加技能</button>
                 </div>
-            </form>
-        </section>
+
+                <h3>默认技能</h3>
+                <div class="tool-list" id="default-tool-list"></div>
+
+                <h3>自定义技能</h3>
+                <div class="tool-list" id="custom-tool-list"></div>
+            </div>
+        </details>
 
         <section class="card">
             <h2>知识库管理</h2>
@@ -260,6 +261,53 @@
         </div>
     </div>
 
+    <dialog class="form-dialog" id="model-dialog" aria-labelledby="model-dialog-title">
+        <div class="dialog-head">
+            <h3 id="model-dialog-title">新增自定义模型</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <form class="custom-form dialog-form" id="custom-model-form">
+            <input type="text" id="custom-id" placeholder="模型 ID，如 my-qwen" required>
+            <input type="text" id="custom-name" placeholder="model_name，如 Qwen/Qwen3-8B">
+            <input type="text" id="custom-provider" placeholder="provider，默认 custom">
+            <input type="text" class="full" id="custom-endpoint" placeholder="https://api.example.com/v1/chat/completions" required>
+            <input type="text" id="custom-key-env" placeholder="Key 环境变量名，留空自动生成；填 - 表示无需 Key">
+            <input type="password" id="custom-key" placeholder="该模型的 API Key（可选，仅本账号保存）">
+            <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,vision:5" required>
+            <div class="full dialog-tip">添加到列表后仍需点击“保存模型配置”才会持久化。</div>
+            <div class="full dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" data-close-dialog>取消</button>
+                <button type="submit" class="btn btn-secondary btn-small">添加到列表</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="tool-dialog" aria-labelledby="tool-dialog-title">
+        <div class="dialog-head">
+            <h3 id="tool-dialog-title">新增自定义技能</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <form class="tool-form dialog-form" id="tool-form">
+            <input type="text" id="tool-name" placeholder="技能名称，如 weather_query" maxlength="64" required>
+            <select id="tool-method">
+                <option value="POST">POST</option>
+                <option value="GET">GET</option>
+            </select>
+            <input type="text" id="tool-endpoint" placeholder="https://api.example.com/v1/tool" required>
+            <input type="password" id="tool-key" placeholder="API Key（可选，留空保持原值）">
+            <input type="number" id="tool-timeout" placeholder="超时秒数 1~60" value="15" min="1" max="60">
+            <textarea class="full" id="tool-desc" placeholder="技能描述：告诉模型什么时候调用这个技能" required></textarea>
+            <textarea class="full" id="tool-body" placeholder='请求体模板 JSON，如 {"source":"anda"}'>{}</textarea>
+            <div class="full">
+                <label><input type="checkbox" id="tool-enabled" checked> 启用</label>
+            </div>
+            <div class="full dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="tool-cancel">取消</button>
+                <button type="submit" class="btn btn-secondary btn-small" id="tool-submit">添加技能</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
         const token = localStorage.getItem('token');
         if (!token) { location.href = '../index.html'; }
@@ -278,6 +326,34 @@
             }
         };
         const $ = id => document.getElementById(id);
+
+        function openDialog(id) {
+            const dialog = $(id);
+            if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+        }
+
+        function closeDialog(id) {
+            const dialog = $(id);
+            if (dialog && typeof dialog.close === 'function') dialog.close();
+        }
+
+        document.querySelectorAll('[data-close-dialog]').forEach(button => {
+            button.addEventListener('click', () => {
+                const dialog = button.closest('dialog');
+                if (dialog && typeof dialog.close === 'function') dialog.close();
+            });
+        });
+
+        document.querySelectorAll('dialog.form-dialog').forEach(dialog => {
+            dialog.addEventListener('click', e => {
+                if (e.target === dialog) dialog.close();
+            });
+        });
+
+        $('model-add')?.addEventListener('click', () => openDialog('model-dialog'));
+        $('tool-add')?.addEventListener('click', () => { resetToolForm(); openDialog('tool-dialog'); });
+        $('model-dialog')?.addEventListener('close', () => $('custom-model-form').reset());
+        $('tool-dialog')?.addEventListener('close', resetToolForm);
 
         function showMsg(text, ok = false) {
             const box = $('msg');
@@ -614,6 +690,7 @@
                 renderApiKeys();
                 renderModels();
                 $('custom-model-form').reset();
+                closeDialog('model-dialog');
                 showModelMsg('已添加到列表，点击“保存模型配置”后仅对本账号生效', true);
             } catch (err) {
                 showModelMsg(err.message || '自定义模型参数不合法');
@@ -906,9 +983,8 @@
             $('tool-timeout').value = '15';
             $('tool-method').value = 'POST';
             $('tool-enabled').checked = true;
-            $('tool-form-title').textContent = '新增自定义技能';
+            $('tool-dialog-title').textContent = '新增自定义技能';
             $('tool-submit').textContent = '添加技能';
-            $('tool-cancel').style.display = 'none';
         }
 
         function fillToolForm(tool) {
@@ -922,10 +998,9 @@
             $('tool-timeout').value = tool.timeout || 15;
             $('tool-body').value = JSON.stringify(tool.body_template || {}, null, 2);
             $('tool-enabled').checked = tool.enabled !== false;
-            $('tool-form-title').textContent = '编辑自定义技能';
+            $('tool-dialog-title').textContent = '编辑自定义技能';
             $('tool-submit').textContent = '更新技能';
-            $('tool-cancel').style.display = 'inline-block';
-            $('tool-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            openDialog('tool-dialog');
         }
 
         async function loadTools() {
@@ -938,7 +1013,7 @@
             applyToolView(res.data.data);
         }
 
-        $('tool-cancel').addEventListener('click', resetToolForm);
+        $('tool-cancel').addEventListener('click', () => closeDialog('tool-dialog'));
 
         $('tool-form').addEventListener('submit', async e => {
             e.preventDefault();
@@ -977,7 +1052,7 @@
                     return;
                 }
                 applyToolView(res.data.data);
-                resetToolForm();
+                closeDialog('tool-dialog');
                 showToolMsg(res.data.message || '已保存', true);
             } catch {
                 showToolMsg('网络开小差啦，请稍后再试');
