@@ -18,6 +18,15 @@ class CourseCreate(BaseModel):
     start_slot: int = Field(..., ge=1, le=12)
     end_slot: int = Field(..., ge=1, le=12)
 
+class CourseUpdate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=64)
+    teacher: str = ""
+    classroom: str = ""
+    weekday: int = Field(..., ge=1, le=7)
+    start_slot: int = Field(..., ge=1, le=12)
+    end_slot: int = Field(..., ge=1, le=12)
+
+
 def _ok(data):
     return {"code": 0, "message": "ok", "data": data}
 
@@ -62,6 +71,16 @@ def add_course(req: CourseCreate, user: User = Depends(auth_service.get_current_
     if not result["ok"]:
         return _fail(result["message"])
     return _ok(result["data"])
+
+@router.put("/courses/{course_id}")
+def update_course(course_id: int, req: CourseUpdate,
+                  user: User = Depends(auth_service.get_current_user),
+                  db: Session = Depends(get_db)):
+    result = schedule_service.update_course(db, user.id, course_id, req)
+    if not result["ok"]:
+        return _fail(result["message"], status=404 if "不存在" in result["message"] else 400)
+    return _ok(result["data"])
+
 
 @router.delete("/courses/{course_id}")
 def delete_course(course_id: int, user: User = Depends(auth_service.get_current_user), db: Session = Depends(get_db)):

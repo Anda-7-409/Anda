@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27 11:58:11",
+  "generated_at": "2026-11-27 12:26:26",
   "source": "test/results/raw.csv",
   "note": "自适应回放使用留一模型校准题库；真值为全部轮次实测期望正确率 Q。",
   "adaptive": [

@@ -5,6 +5,12 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 30 | 2026-11-27 | 引用图片后未调用 image_understand，模型追问用户而非读图写课表 | 【已解决】 | [E30](#e30-2026-11-27--引用图片未触发图片理解已解决) |
+| 29 | 2026-11-27 | 课表单节分组 `12` 解析失败，渲染时解包报 ValueError | 【已解决】 | [E29](#e29-2026-11-27--课表单节分组解析失败已解决) |
+| 28 | 2026-11-27 | 设置页 `<dialog>` 弹窗未居中，贴在视口左上角 | 【已解决】 | [E28](#e28-2026-11-27--form-dialog-弹窗未居中已解决) |
+| 27 | 2026-11-27 | 设置接口忽略模型文件基础开关，前端“启用中/已禁用”与后端不一致 | 【已解决】 | [E27](#e27-2026-11-27--设置接口忽略基础开关已解决) |
+| 26 | 2026-11-27 | `models.json` 中 `enabled=false` 被用户禁用列表覆盖，禁用模型仍进候选链 | 【已解决】 | [E26](#e26-2026-11-27--enabled-false-被覆盖导致禁用失效已解决) |
+| 25 | 2026-11-27 | 课表模型选型判断偏差：漏测 Qwen3.5-4B 且过早下结论 | 【已解决】 | [E25](#e25-2026-11-27--课表模型选型判断偏差已解决) |
 | 24 | 2026-11-27 | 真实模型测试脚本路径、正则返回值与空值判断错误 | 【已解决】 | [E24](#e24-2026-11-27--真实模型测试脚本错误已解决) |
 | 23 | 2026-11-27 | DeepSeek-OCR 与 PaddleOCR-VL-1.5 未按结构化提示词输出课表 | 【已解决】 | [E23](#e23-2026-11-27--真实OCR模型输出不符合结构化契约已解决) |
 | 22 | 2026-11-27 | 工作台中栏 `.chat-input` 缺少闭合 `</div>`，HTML 标签配对错配 | 【已解决】 | [E22](#e22-2026-11-27--chat-input-未闭合-div已解决) |
@@ -29,6 +35,119 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E30：2026-11-27 · 引用图片未触发图片理解【已解决】
+
+**现象**：用户上传课表截图并说“重新编写课程表 / 添加吧”，模型没有调用 `image_understand`，而是回答“得先告诉我具体要加哪门课，比如课程名、星期几、节次…”，导致无法进入识别 → JSON → `schedule_add` 的正常链路。
+
+**根因**：
+
+- 图片没有以多模态内容注入消息，只留下一句“引用了文件 xxx.png，非文本文件内容未注入”；`sys_fc` 只泛泛要求“能用工具就调工具”，没有规定看到图片引用必须先读图；
+- FC 的 `task` 参数说明写着“信息不足时不要编造，应先向用户追问”，模型把“看不到图片内容”当成信息不足，直接追问；
+- `image_understand` 的关键词兜底把“课表”写进 `exclude`，导致“把这张课表提取出来”这类话术在兜底路径里被自身排除规则挡掉；
+- 即使模型口头说“我来识别一下”，`_is_promise` 兜底也能补调，但本次回答是追问句，不含承诺词，兜底未触发。
+
+**解决**：
+
+- `sys_fc` 增加硬规则：带图片引用且涉及图片内容（含简略指令）必须先调 `image_understand`，不得以“内容未注入”为由追问；新增 `agent_service.ref_image` 明确工具能读原图；
+- FC `task` 说明改为“信息在图片/文件里时先调工具读取，不要直接追问”；
+- `image_understand` 描述与关键词覆盖“课表/课程表/添加吧/重新编写”，并从 `exclude` 移除“课表”；
+- `run()` / `run_stream()` 在 FC 前做图片预读，结果回填到消息；后续 FC 工具列表移除 `image_understand` 防止重复调用，但保留 `schedule_add` 等写工具。
+
+**验证**：模拟调用链为 `image_understand`（预读）→ 回填识别结果 → FC 调用 `schedule_add`，`actions_taken=['image_understand','schedule_add']`；无图片、非图片意图、已调用过读图三种情况均不触发预读。
+
+---
+
+## E29：2026-11-27 · 课表单节分组解析失败【已解决】
+
+**现象**：验证默认分组时脚本报 `ValueError: not enough values to unpack (expected 2, got 1)`；前端课表渲染也会因分组项缺少结束节次而显示异常。
+
+**根因**：`schedule_config_service._parse_groups()` 只接受 `a-b` 形式，单个节次（如 `12`）会被判为格式错误并返回空列表，进而回退到默认分组；而 `groups_of()` 的预设分组直接返回 `[12]`，并非 `[start, end]` 二元组，前端按 `const [a, b] = group` 解包时 `b` 为 `undefined`。
+
+**解决**：
+
+- `_parse_groups()` 允许单个数字，归一化为 `[n, n]`；
+- 预设分组改为 `[[1,2],[3,4],[5,6],[7,8],[9,11],[12,12]]`；
+- 前端兜底分组同步改为 `[12,12]`。
+
+**验证**：默认分组输出 6 行时间段，`第12节` 显示 `21:05至21:35`；`course_minutes(12,12)` 返回 `(1265, 1295)`；前端 `node --check` 通过。
+
+---
+
+## E28：2026-11-27 · form-dialog 弹窗未居中【已解决】
+
+**现象**：设置页“新增自定义模型”“能力测试”“新增自定义技能”三个 `<dialog class="form-dialog">` 弹窗打开后贴在视口左上角，而不是水平垂直居中。
+
+**根因**：页面开头有全局重置 `* { margin: 0; padding: 0; box-sizing: border-box; }`，覆盖了浏览器 UA 样式表中 `<dialog>` 的 `margin: auto`。原生弹窗依赖 `position: fixed; inset: 0; margin: auto` 配合固定宽高实现居中，全局 `margin: 0` 使自动外边距失效，弹窗按左上角定位。
+
+**解决**：在 `Frontend/pages/settings.html` 的 `.form-dialog` 规则中显式声明 `position: fixed; inset: 0; margin: auto`，保留原有 `width: min(560px, calc(100vw - 32px))` 与 `max-height: calc(100vh - 48px)`。
+
+**验证**：内联 JavaScript `node --check` 通过；三个弹窗共用同一样式，均恢复居中。
+
+---
+
+## E27：2026-11-27 · 设置接口忽略基础开关【已解决】
+
+**现象**：`AI/models.json` 中 DeepSeek-OCR 与 PaddleOCR-VL-1.5 已设为 `enabled=false`，但设置页模型列表仍显示“启用中”且勾选框为选中状态。
+
+**根因**：`Backend/service/user_model_config_service.py` 的 `get_view()` 对内置模型只按用户级 `disabled_models` 计算 `enabled`，忽略了 `models.json` 的基础 `enabled`：
+
+```python
+item["enabled"] = mid not in disabled
+```
+
+**解决**：改为同时满足基础配置启用且不在用户禁用列表中：
+
+```python
+base_enabled = bool(base.get("enabled", True))
+item["enabled"] = base_enabled and mid not in disabled
+```
+
+**验证**：`/settings/models` 返回与 `models.json` 逐项比对无差异；DeepSeek-OCR 与 PaddleOCR-VL-1.5 返回 `enabled=false`；用户级单独禁用 `glm-4-flash` 仍生效。
+
+---
+
+## E26：2026-11-27 · `enabled=false` 被覆盖导致禁用失效【已解决】
+
+**现象**：在 `AI/models.json` 中把 DeepSeek-OCR 与 PaddleOCR-VL-1.5 设为 `enabled=false` 后，重新加载模型路由，`chain("vision")` 和 `chain("ocr")` 仍包含这两款模型。
+
+**根因**：`AI/model_router.py` 的 `_effective_model()` 对内置模型直接用用户级 `disabled_models` 覆盖 `enabled`，忽略了模型文件自身的基础开关：
+
+```python
+model["enabled"] = model_id not in disabled
+```
+
+**解决**：改为同时满足基础配置启用且不在用户禁用列表中：
+
+```python
+base_enabled = bool(raw.get("enabled", True))
+model["enabled"] = base_enabled and model_id not in disabled
+```
+
+**验证**：重载后 `vision chain` 为 `Qwen/Qwen3.5-4B`、`glm-4.6V-Flash`；`ocr chain` 仅剩 `Qwen/Qwen3.5-4B`。被禁用的两款模型不再进入候选链。
+
+---
+
+## E25：2026-11-27 · 课表模型选型判断偏差【已解决】
+
+**现象**：初次真实模型测试只覆盖 DeepSeek-OCR 与 PaddleOCR-VL-1.5，并据此得出“不建议直接替换现有视觉模型链路”的结论。用户随后提供 `test/course_orc/模型.md`，指出 Qwen3.5-4B 也是 SiliconFlow 可用模型；补测后发现 Qwen3.5-4B 四种提示词均为 28/28 单元格正确。
+
+**根因**：
+
+- 测试范围直接沿用用户上一轮点名的两款模型，没有主动补全同平台候选；
+- 受模型资料定位影响，先入为主认为“专用 OCR/文档解析模型更适合课表结构化”；
+- 在候选集不完整时过早给出选型结论。
+
+**解决**：
+
+- 将 `Qwen/Qwen3.5-4B` 纳入 `run_live_test.py` 的默认模型列表；
+- 为调用脚本增加 `--models`、`--prompts`、`--prefix` 参数，支持按模型补充测试；
+- 新增 `qwen_results.json` 与 `qwen_raw_outputs.json`；
+- 重写 `test/course_orc/doc/06_真实模型测试结果.md` 的结论：Qwen3.5-4B 为课表识别优先候选，DeepSeek-OCR 与 PaddleOCR-VL-1.5 不建议直接替换现有链路。
+
+**验证**：Qwen3.5-4B 四种提示词全部 `evaluation_ok=true`、`cell_accuracy=1.0`，课程名与教室均 8/8 命中；`doc/version.md` 已同步修正结论。
 
 ---
 

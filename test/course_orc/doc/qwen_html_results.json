@@ -1,0 +1,31 @@
+[
+  {
+    "model": "Qwen/Qwen3.5-4B",
+    "prompt": "ocr_transcribe",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 80.11,
+    "usage": {
+      "prompt_tokens": 1438,
+      "completion_tokens": 1562,
+      "total_tokens": 3000,
+      "completion_tokens_details": {
+        "reasoning_tokens": 1105
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1438
+    },
+    "evaluation_ok": true,
+    "evaluation_reason": "",
+    "expected_cells": 28,
+    "cell_exact": 28,
+    "course_exact": 8,
+    "room_exact": 8,
+    "empty_exact": 20,
+    "mismatches": [],
+    "cell_accuracy": 1.0
+  }
+]

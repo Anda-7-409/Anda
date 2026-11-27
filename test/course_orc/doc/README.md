@@ -21,7 +21,11 @@
 | `run_live_test.py` | SiliconFlow 真实模型调用脚本。 |
 | `rescore_live.py` | 基于原始输出重新评分脚本。 |
 | `live_results.json` | 真实模型结构化评分结果。 |
-| `live_raw_outputs.json` | 真实模型原始文本输出（不含密钥）。 |
+| `live_raw_outputs.json` | 两款 OCR 模型原始文本输出（不含密钥）。 |
+| `qwen_results.json` | Qwen3.5-4B 四种提示词评分结果。 |
+| `qwen_raw_outputs.json` | Qwen3.5-4B 三种提示词原始输出。 |
+| `qwen_html_results.json` | Qwen3.5-4B 严格 HTML 提示词补充结果。 |
+| `qwen_html_raw_outputs.json` | Qwen3.5-4B 严格 HTML 提示词原始输出。 |
 
 ## 复现命令
 
@@ -35,6 +39,12 @@
 
 ```powershell
 ./.venv/Scripts/python.exe test/course_orc/doc/run_live_test.py
+```
+
+仅测试 Qwen3.5-4B：
+
+```powershell
+./.venv/Scripts/python.exe test/course_orc/doc/run_live_test.py --models "Qwen/Qwen3.5-4B" --prompts vlm_schedule ocr_markdown ocr_simple --prefix qwen
 ```
 
 仅重新评分、不调用 API：

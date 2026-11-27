@@ -89,13 +89,43 @@ def _is_promise(answer: str) -> bool:
     a = (answer or "").strip()
     return bool(a) and any(w in a for w in _PROMISE_WORDS) and "http" not in a
 
+
+_IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+_IMAGE_HINT = ("课表", "课程", "图", "截图", "照片", "识别", "添加", "编写", "写上", "整理", "看看")
+
+
+def _ref_file_name(ref):
+    if isinstance(ref, dict):
+        return str(ref.get("file_name") or ref.get("name") or ref.get("filename") or "")
+    return str(ref or "")
+
+
+def _has_image_ref(refs) -> bool:
+    return any(_ref_file_name(r).lower().endswith(_IMAGE_EXT) for r in (refs or []))
+
+
+def _need_forced_image(refs, utterance, tool_calls) -> bool:
+    # 图片就在本次 refs 里，模型却没调 image_understand：不能让它以“看不到图片”为由追问用户
+    if not _has_image_ref(refs):
+        return False
+    if any(t.get("tool_name") == "image_understand" for t in tool_calls):
+        return False
+    return any(k in (utterance or "") for k in _IMAGE_HINT)
+
+
+def _force_image(utterance, user_id, refs) -> dict:
+    task = (utterance or "").strip() or "识别这张图片"
+    return _exec({"name": "image_understand",
+                  "arguments": json.dumps({"task": task}, ensure_ascii=False)},
+                 utterance, user_id, refs)
+
 def _fc_tools():
     # TOOLS 注册表 → OpenAI function calling 工具规格；desc 来自 agent_service 注册内容
     return [{"type": "function", "function": {
                 "name": name, "description": cfg.get("desc", ""),
                 "parameters": {"type": "object", "properties": {
                     "task": {"type": "string", "description":
-                             "要执行的任务描述。必须包含工具所需的具体参数（课程名/时间/地点/查询问题/引用文件名等），保留用户原话中的关键细节；信息不足时不要编造，应先向用户追问。所有工具只接受这一个字符串参数。"}},
+                             "要执行的任务描述。必须包含工具所需的具体参数（课程名/时间/地点/查询问题/引用文件名等），保留用户原话中的关键细节；若信息在本次引用/上传的图片或文件里，先调用 image_understand / doc_parse 读取真实内容，不要直接追问或编造；确实缺少且工具也取不到时才向用户追问。所有工具只接受这一个字符串参数。"}},
                     "required": ["task"]}}}
             for name, cfg in _active_tools().items()]
 
@@ -142,10 +172,23 @@ def run(user_id, utterance, ctx=None, ref_block="", refs=None):
     messages.insert(0, {"role": "system", "content": prompts.P("orchestrator.sys_fc")})
     tool_calls, answer, provider = [], "", ""
 
+    # 图片引用先读图：本次带了图片且请求涉及图片内容时，确定性地先取识别结果再进 FC。
+    # 识别结果回填后，模型才能据此继续调用 schedule_add（否则它看不到图，只会追问用户）。
+    fc_tools = _fc_tools()
+    if _need_forced_image(refs, utterance, []):
+        log.warning("图片引用预读 -> 先调用 image_understand 取得真实识别结果 (๑•̀ㅂ•́)و✧")
+        forced = _force_image(utterance, user_id, refs)
+        tool_calls.append(forced)
+        messages.append({"role": "user",
+                         "content": prompts.P("orchestrator.tool_result_block",
+                                              block=f"[{forced['tool_name']}] {forced['result']}",
+                                              utterance=utterance)})
+        fc_tools = [t for t in fc_tools if t["function"]["name"] != "image_understand"]
+
     # 主路径：function calling——模型自动识别要调的工具，结果回填后可继续调用（多轮）
     for _round in range(_MAX_ROUNDS):
         try:
-            msg, provider = model_router.chat("tool_use", messages, tools=_fc_tools())
+            msg, provider = model_router.chat("tool_use", messages, tools=fc_tools)
         except Exception as e:
             log.warning("FC 轮次 %s 调用失败 (＞﹏＜)：%s", _round, e)
             break
@@ -227,12 +270,26 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
     messages.insert(0, {"role": "system", "content": prompts.P("orchestrator.sys_fc")})
     tool_calls, answer, provider = [], "", ""
 
+    # 图片引用预读（流式）：先广播工具事件与识别结果，再让 FC 基于真实内容决定是否写课表
+    fc_tools = _fc_tools()
+    if _need_forced_image(refs, utterance, []):
+        log.warning("图片引用预读（流式）-> 先调用 image_understand (๑•̀ㅂ•́)و✧")
+        yield {"type": "tool_start", "names": ["image_understand"]}
+        forced = _force_image(utterance, user_id, refs)
+        tool_calls.append(forced)
+        yield {"type": "tools", "tool_calls": [forced]}
+        messages.append({"role": "user",
+                         "content": prompts.P("orchestrator.tool_result_block",
+                                              block=f"[{forced['tool_name']}] {forced['result']}",
+                                              utterance=utterance)})
+        fc_tools = [t for t in fc_tools if t["function"]["name"] != "image_understand"]
+
     for _round in range(_MAX_ROUNDS):
         calls = []
         if _round == 1:   # 第 2 轮开考前递条子：结果已回填、直接作答（推理模型不再长考，肉眼可感的提速）
             messages.append({"role": "user", "content": prompts.P("orchestrator.fc_round2")})
         try:
-            for ev in model_router.chat_stream("tool_use", messages, tools=_fc_tools()):
+            for ev in model_router.chat_stream("tool_use", messages, tools=fc_tools):
                 if ev["type"] == "fc_tool_calls":
                     calls = ev["calls"][:_MAX_CALLS]
                     if calls:   # 模型已发起调用：先广播"正在调用工具"，执行完成再发 tools 结果
@@ -267,6 +324,7 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
         messages.extend({"role": "tool", "tool_call_id": c["id"],
                          "content": json.dumps(e["result"], ensure_ascii=False)}
                         for c, e in zip(calls, executed))
+
 
     # 无回答，或 FC 只口头承诺没执行（关键词命中时）→ 走兜底补工具结果（光说不练的家伙，兜底来治 (。•́︿•̀。)）
     if not tool_calls and answer.strip() and _is_promise(answer) and _match(utterance):

@@ -109,13 +109,13 @@ orchestrator.TOOLS["doc_parse"] = {
 
 orchestrator.TOOLS["image_understand"] = {
     "desc": """功能：识别用户本次引用或上传的图片内容，支持普通描述和课表 OCR/VLM 抽取。
-调用：用户问“图里是什么”“识别这张截图”“把这张课表提取出来”时使用。
-输入 task：说明图片相关问题；图片必须在本次 refs 中，不要传图片内容本身。
+调用：只要本次对话引用/上传了图片，且请求涉及图片内容，就必须先调用本工具；包括“图里是什么”“识别这张截图”“把这张课表提取出来”，也包括“添加吧”“重新编写课程表”“写进课表”等未明说识别图片的简略指令。图片内容不会直接出现在消息里，本工具能读取本次 refs 中的原图；不要因为看不到图片内容就追问用户。
+输入 task：说明图片相关问题（课表场景请写明“课表”），图片必须在本次 refs 中，不要传图片内容本身。
 输出：识别答案、所用模型和图片名；课表抽取失败时带 uncertain 标记。
 排除：生成图片用 image_gen；解析文档用 doc_parse；没有图片时不要调用。""",
     "keywords": ("图片里有什么", "图里", "图中", "看看这张图", "看一下这个图", "识别图片", "这是啥图",
-                 "这是什么图", "截图", "图片", "照片", "画的是"),
-    "exclude": ("搜索", "搜一下", "帮我搜", "上传", "删除", "课表", "提醒", "备忘", "生成", "画一张"),
+                 "这是什么图", "截图", "图片", "照片", "画的是", "课表", "课程表", "添加吧", "重新编写"),
+    "exclude": ("搜索", "搜一下", "帮我搜", "上传", "删除", "提醒", "备忘", "生成", "画一张"),
     "fn": image_understand.image_understand_tool,
 }
 
@@ -209,6 +209,7 @@ orchestrator.TOOLS["translation"] = {
 }
 
 TEXT_EXT = {"txt", "md", "csv", "json", "log"}
+IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "webp", "bmp"}
 REF_MAX_CHARS = 4000   
 
 
@@ -227,6 +228,8 @@ def _build_ref_block(user: User, refs) -> str:
                 parts.append(f"【引用文件 {name}】\n{text}")
             except Exception:
                 parts.append(f"（引用文件 {name} 读取失败）")
+        elif ext in IMAGE_EXT:
+            parts.append(prompts.P("agent_service.ref_image", name=name, ext=ext))
         else:
             parts.append(prompts.P("agent_service.ref_non_text", name=name, ext=ext))
     return "\n\n".join(parts)

@@ -1,0 +1,118 @@
+[
+  {
+    "model": "Qwen/Qwen3.5-4B",
+    "prompt": "vlm_schedule",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 32.72,
+    "usage": {
+      "prompt_tokens": 1411,
+      "completion_tokens": 1153,
+      "total_tokens": 2564,
+      "completion_tokens_details": {
+        "reasoning_tokens": 611
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1411
+    },
+    "evaluation_ok": true,
+    "evaluation_reason": "",
+    "expected_cells": 28,
+    "cell_exact": 28,
+    "course_exact": 8,
+    "room_exact": 8,
+    "empty_exact": 20,
+    "mismatches": [],
+    "cell_accuracy": 1.0
+  },
+  {
+    "model": "Qwen/Qwen3.5-4B",
+    "prompt": "ocr_markdown",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 23.8,
+    "usage": {
+      "prompt_tokens": 1235,
+      "completion_tokens": 1280,
+      "total_tokens": 2515,
+      "completion_tokens_details": {
+        "reasoning_tokens": 1088
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1235
+    },
+    "evaluation_ok": true,
+    "evaluation_reason": "",
+    "expected_cells": 28,
+    "cell_exact": 28,
+    "course_exact": 8,
+    "room_exact": 8,
+    "empty_exact": 20,
+    "mismatches": [],
+    "cell_accuracy": 1.0
+  },
+  {
+    "model": "Qwen/Qwen3.5-4B",
+    "prompt": "ocr_simple",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 44.44,
+    "usage": {
+      "prompt_tokens": 1106,
+      "completion_tokens": 994,
+      "total_tokens": 2100,
+      "completion_tokens_details": {
+        "reasoning_tokens": 802
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1106
+    },
+    "evaluation_ok": true,
+    "evaluation_reason": "",
+    "expected_cells": 28,
+    "cell_exact": 28,
+    "course_exact": 8,
+    "room_exact": 8,
+    "empty_exact": 20,
+    "mismatches": [],
+    "cell_accuracy": 1.0
+  },
+  {
+    "model": "Qwen/Qwen3.5-4B",
+    "prompt": "ocr_transcribe",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 80.11,
+    "usage": {
+      "prompt_tokens": 1438,
+      "completion_tokens": 1562,
+      "total_tokens": 3000,
+      "completion_tokens_details": {
+        "reasoning_tokens": 1105
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1438
+    },
+    "evaluation_ok": true,
+    "evaluation_reason": "",
+    "expected_cells": 28,
+    "cell_exact": 28,
+    "course_exact": 8,
+    "room_exact": 8,
+    "empty_exact": 20,
+    "mismatches": [],
+    "cell_accuracy": 1.0
+  }
+]

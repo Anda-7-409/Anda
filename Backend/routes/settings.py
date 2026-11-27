@@ -1,12 +1,15 @@
-from typing import Any, Dict, List
+import json
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from Backend.database import get_db
-from Backend.service import auth_service, user_knowledge_service, user_model_config_service, user_tool_config_service
+from Backend.service import (auth_service, schedule_config_service, user_knowledge_service,
+                             user_model_config_service, user_tool_config_service)
+from Backend.test.test_model_ability import ABILITIES, stream_test
 
 router = APIRouter()
 
@@ -14,6 +17,23 @@ router = APIRouter()
 class SaveModelsRequest(BaseModel):
     models: List[Dict[str, Any]]
     env_values: Dict[str, str] = {}
+
+
+class AbilityTestRequest(BaseModel):
+    model_id: str = ""
+    model_name: str
+    endpoint: str
+    api_key: str = ""
+    api_key_env: str = ""
+    abilities: List[str]
+    timeout: float = 90
+
+
+class ScheduleConfigRequest(BaseModel):
+    slot_times: Optional[List[Dict[str, str]]] = None
+    group_mode: str = "2"
+    custom_groups: str = ""
+    display: Dict[str, bool] = {}
 
 
 class KnowledgeEntryRequest(BaseModel):
@@ -76,6 +96,69 @@ def probe_models(user=Depends(auth_service.get_current_user), db: Session = Depe
     if not result["ok"]:
         return _fail(result["message"])
     return _ok(result["message"], result.get("data"))
+
+
+@router.post("/models/ability-test")
+def ability_test(
+    req: AbilityTestRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    """流式能力测试：SSE 逐条返回当前进度，最后一条 done 带权重结果。
+
+    API Key 仅随本次请求内存传递，不落库、不回显、不写日志。
+    """
+    if not req.endpoint.startswith(("http://", "https://")):
+        return _fail("endpoint 必须是 http/https 地址")
+    abilities = [a for a in req.abilities if a in ABILITIES]
+    if not abilities:
+        return _fail("请至少选择一项可测试的能力")
+    api_key = req.api_key
+    if not api_key and req.api_key_env:
+        saved = user_model_config_service.get_config(db, user.id).get("api_keys") or {}
+        api_key = str(saved.get(req.api_key_env) or "")
+    model = {
+        "model_id": req.model_id or req.model_name,
+        "model_name": req.model_name,
+        "endpoint": req.endpoint,
+        "api_key": api_key,
+        "api_key_env": req.api_key_env,
+        "timeout": max(5, min(req.timeout, 300)),
+        "extra_body": {},
+    }
+
+    def generate():
+        try:
+            for event in stream_test(model, abilities):
+                yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+        except Exception as exc:  # noqa: BLE001
+            error = {"type": "error", "message": str(exc)[:200]}
+            yield "data: " + json.dumps(error, ensure_ascii=False) + "\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache",
+                                      "X-Accel-Buffering": "no"})
+
+
+@router.get("/schedule-config")
+def get_schedule_config(user=Depends(auth_service.get_current_user), db: Session = Depends(get_db)):
+    config = schedule_config_service.get_config(db, user.id)
+    config["groups"] = schedule_config_service.groups_of(config)
+    return _ok(data=config)
+
+
+@router.put("/schedule-config")
+def save_schedule_config(
+    req: ScheduleConfigRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = schedule_config_service.save_config(db, user.id, req.model_dump())
+    if not result["ok"]:
+        return _fail(result["message"])
+    config = result["data"]
+    config["groups"] = schedule_config_service.groups_of(config)
+    return _ok("课表显示设置已保存", config)
 
 
 @router.get("/knowledge")

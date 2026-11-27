@@ -10,6 +10,7 @@ from AI import model_router
 from AI.model_router import NoModelError   # 模型全挂的降级分支要用，漏 import 会 NameError（这个跟头栽过一次 (＞﹏＜)）
 from Backend.database import SessionLocal
 from Backend.models.schedule import Course
+from Backend.service import schedule_config_service
 
 WEEK_CN = {1: "周一", 2: "周二", 3: "周三", 4: "周四", 5: "周五", 6: "周六", 7: "周日"}
 
@@ -63,6 +64,29 @@ def add_course(db: Session, user_id: int, req) -> dict:
     db.commit()
     db.refresh(course)
     return {"ok": True, "data": _to_dict(course)}
+
+def update_course(db: Session, user_id: int, course_id: int, req) -> dict:
+    """手动修改整门课程（每周循环），只能改当前用户的记录。"""
+    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
+    if not course:
+        return {"ok": False, "code": 27, "message": "课程不存在，或者它不是你的哦 (´•̥ω•̥`)"}
+    name = (req.name or "").strip()
+    if not name:
+        return {"ok": False, "code": 30, "message": "课程名称不能为空"}
+    if not (1 <= req.weekday <= 7 and 1 <= req.start_slot <= 12 and 1 <= req.end_slot <= 12):
+        return {"ok": False, "code": 31, "message": "星期需在 1~7，节次需在 1~12"}
+    if req.end_slot < req.start_slot:
+        return {"ok": False, "code": 26, "message": "结束节次不能早于开始节次哦 (。•́︿•̀。) 时间不能倒流呀~"}
+    course.name = name
+    course.teacher = (req.teacher or "").strip()
+    course.classroom = (req.classroom or "").strip()
+    course.weekday = req.weekday
+    course.start_slot = req.start_slot
+    course.end_slot = req.end_slot
+    db.commit()
+    db.refresh(course)
+    return {"ok": True, "data": _to_dict(course)}
+
 
 def delete_course(db: Session, user_id: int, course_id: int) -> dict:
     course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
@@ -169,8 +193,11 @@ def add_tool(utterance: str, user_id: int, **_) -> dict:
         result = add_course(db, user_id, req)  
     if not result["ok"]:
         return {"ok": False, "error": result["message"]}
-    start_min = 8 * 60 + (req.start_slot - 1) * 60
-    end_min = 8 * 60 + (req.end_slot - 1) * 60 + 45
+    with SessionLocal() as db:
+        clock = schedule_config_service.course_minutes(
+            schedule_config_service.get_config(db, user_id), req.start_slot, req.end_slot)
+    start_min, end_min = clock if clock else (
+        8 * 60 + (req.start_slot - 1) * 60, 8 * 60 + (req.end_slot - 1) * 60 + 45)
     return {
         "ok": True,
         "course": result["data"],

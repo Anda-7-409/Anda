@@ -1,0 +1,59 @@
+{
+  "Qwen/Qwen3.5-4B::vlm_schedule": {
+    "ok": true,
+    "status": 200,
+    "elapsed": 32.72,
+    "content": "\n\n```json\n{\n  \"headers\": [\n    \"星期一\",\n    \"星期二\",\n    \"星期三\",\n    \"星期四\",\n    \"星期五\",\n    \"星期六\",\n    \"星期日\"\n  ],\n  \"schedule\": [\n    {\n      \"period\": \"第1,2节\",\n      \"cells\": {\n        \"星期一\": {\n          \"course\": \"高等数学\",\n          \"room\": \"教南101\"\n        },\n        \"星期二\": null,\n        \"星期三\": {\n          \"course\": \"大学英语\",\n          \"room\": \"教北202\"\n        },\n        \"星期四\": null,\n        \"星期五\": null,\n        \"星期六\": null,\n        \"星期日\": null\n      }\n    },\n    {\n      \"period\": \"第3,4节\",\n      \"cells\": {\n        \"星期一\": null,\n        \"星期二\": {\n          \"course\": \"计算机组成原理\",\n          \"room\": \"实验楼A305\"\n        },\n        \"星期三\": null,\n        \"星期四\": {\n          \"course\": \"体育\",\n          \"room\": \"操场\"\n        },\n        \"星期五\": null,\n        \"星期六\": null,\n        \"星期日\": null\n      }\n    },\n    {\n      \"period\": \"第5,6节\",\n      \"cells\": {\n        \"星期一\": {\n          \"course\": \"线性代数\",\n          \"room\": \"教南205\"\n        },\n        \"星期二\": null,\n        \"星期三\": {\n          \"course\": \"Python程序设计\",\n          \"room\": \"信息楼301\"\n        },\n        \"星期四\": null,\n        \"星期五\": null,\n        \"星期六\": null,\n        \"星期日\": null\n      }\n    },\n    {\n      \"period\": \"第7,8节\",\n      \"cells\": {\n        \"星期一\": null,\n        \"星期二\": null,\n        \"星期三\": {\n          \"course\": \"数据库原理\",\n          \"room\": \"信息楼302\"\n        },\n        \"星期四\": null,\n        \"星期五\": {\n          \"course\": \"形势政策\",\n          \"room\": \"教南108\"\n        },\n        \"星期六\": null,\n        \"星期日\": null\n      }\n    }\n  ]\n}\n```",
+    "usage": {
+      "prompt_tokens": 1411,
+      "completion_tokens": 1153,
+      "total_tokens": 2564,
+      "completion_tokens_details": {
+        "reasoning_tokens": 611
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1411
+    }
+  },
+  "Qwen/Qwen3.5-4B::ocr_markdown": {
+    "ok": true,
+    "status": 200,
+    "elapsed": 23.8,
+    "content": "\n\n| 节次 | 星期一 | 星期二 | 星期三 | 星期四 | 星期五 | 星期六 | 星期日 |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| 第1,2节 | 高等数学<br>教南101 | | 大学英语<br>教北202 | | | | |\n| 第3,4节 | | 计算机组成原理<br>实验楼A305 | | 体育<br>操场 | | | |\n| 第5,6节 | 线性代数<br>教南205 | | Python程序设计<br>信息楼301 | | | | |\n| 第7,8节 | | | 数据库原理<br>信息楼302 | | 形势政策<br>教南108 | | |",
+    "usage": {
+      "prompt_tokens": 1235,
+      "completion_tokens": 1280,
+      "total_tokens": 2515,
+      "completion_tokens_details": {
+        "reasoning_tokens": 1088
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1235
+    }
+  },
+  "Qwen/Qwen3.5-4B::ocr_simple": {
+    "ok": true,
+    "status": 200,
+    "elapsed": 44.44,
+    "content": "\n\n| 节次 | 星期一 | 星期二 | 星期三 | 星期四 | 星期五 | 星期六 | 星期日 |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| 第1,2节 | 高等数学<br>教南101 | | 大学英语<br>教北202 | | | | |\n| 第3,4节 | | 计算机组成原理<br>实验楼A305 | | 体育<br>操场 | | | |\n| 第5,6节 | 线性代数<br>教南205 | | Python程序设计<br>信息楼301 | | | | |\n| 第7,8节 | | | 数据库原理<br>信息楼302 | | 形势政策<br>教南108 | | |",
+    "usage": {
+      "prompt_tokens": 1106,
+      "completion_tokens": 994,
+      "total_tokens": 2100,
+      "completion_tokens_details": {
+        "reasoning_tokens": 802
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1106
+    }
+  }
+}

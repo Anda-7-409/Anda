@@ -8,6 +8,7 @@
     live_raw_outputs.json   模型原始文本输出（不含密钥）
 """
 
+import argparse
 import base64
 import html
 import json
@@ -33,6 +34,7 @@ PROMPTS = OUT.parent.parent.parent / "AI" / "prompt.json"
 ENDPOINT = "https://api.siliconflow.cn/v1/chat/completions"
 
 MODELS = [
+    "Qwen/Qwen3.5-4B",
     "deepseek-ai/DeepSeek-OCR",
     "PaddlePaddle/PaddleOCR-VL-1.5",
 ]
@@ -201,6 +203,12 @@ def call_model(model, prompt_text, api_key):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--models", nargs="*", default=MODELS)
+    parser.add_argument("--prompts", nargs="*", default=PROMPT_KEYS)
+    parser.add_argument("--prefix", default="live")
+    args = parser.parse_args()
+
     api_key = os.environ.get("SILICONFLOW_API_KEY", "")
     if not api_key:
         raise SystemExit("SILICONFLOW_API_KEY 未配置")
@@ -209,8 +217,8 @@ def main():
     expected, weekdays = expected_map()
     results, raw_outputs = [], {}
 
-    for model in MODELS:
-        for prompt_key in PROMPT_KEYS:
+    for model in args.models:
+        for prompt_key in args.prompts:
             response = call_model(model, prompts[prompt_key], api_key)
             raw_outputs[f"{model}::{prompt_key}"] = response
             item = {
@@ -229,11 +237,11 @@ def main():
             print(model, prompt_key, "ok=", response["ok"],
                   "eval=", item.get("evaluation_ok"), "acc=", item.get("cell_accuracy"))
 
-    (OUT / "live_results.json").write_text(
-        json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    (OUT / "live_raw_outputs.json").write_text(
-        json.dumps(raw_outputs, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("saved live_results.json and live_raw_outputs.json")
+    results_path = OUT / f"{args.prefix}_results.json"
+    raw_path = OUT / f"{args.prefix}_raw_outputs.json"
+    results_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    raw_path.write_text(json.dumps(raw_outputs, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"saved {results_path.name} and {raw_path.name}")
 
 
 if __name__ == "__main__":

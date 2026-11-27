@@ -58,7 +58,8 @@ def get_view(db: Session, user_id: int) -> dict:
         item = dict(base)
         mid = item["model_id"]
         item["custom"] = False
-        item["enabled"] = mid not in disabled
+        base_enabled = bool(base.get("enabled", True))
+        item["enabled"] = base_enabled and mid not in disabled
         weights = dict(item.get("ability_weights") or {})
         weights.update(overrides.get(mid) or {})
         item["ability_weights"] = weights

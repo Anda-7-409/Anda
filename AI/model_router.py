@@ -58,7 +58,8 @@ def _effective_model(model_id: str) -> dict:
         model["enabled"] = bool(model.get("enabled", True))
     else:
         disabled = {str(x) for x in ctx.get("disabled_models") or []}
-        model["enabled"] = model_id not in disabled
+        base_enabled = bool(raw.get("enabled", True))
+        model["enabled"] = base_enabled and model_id not in disabled
 
     weights = dict(model.get("ability_weights") or {})
     weights.update((ctx.get("weight_overrides") or {}).get(model_id) or {})

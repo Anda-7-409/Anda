@@ -5,7 +5,7 @@
 策略（按成本从低到高）：
   1. 命中已有实测数据 -> 直接复用，零 token；
   2. 无实测数据 -> 自适应测试：按已校准题库的难度选最能区分当前能力的题，
-     经典难度修正估计量直接给出「全题库期望正确率」，默认 8 题/能力。
+     经典难度修正估计量直接给出「全题库期望正确率」，默认 4 题/能力（参考口径）。
   3. validate 命令用 raw.csv 离线回放证明精度（开发期全量数据无限使用）。
 
 用法：
@@ -43,8 +43,9 @@ AGENT_PY = ROOT / "Backend" / "service" / "agent_service.py"
 ENV_FILE = ROOT / ".env"
 ABILITIES = ("chat", "tool_use", "code", "reasoning")
 
-# 回放寻优得到：8 题/能力 MAE≈0.085，10 题≈0.064；成本敏感选题 beta=1。
-K_DEFAULT = 8
+# 定位为「给用户参考」：默认 4 题/能力，时间与 token 约为 8 题版的一半，
+# 留一回放 MAE 0.114（约 1.1 个等级分）。需要更准可用 --k 8 / --k 10。
+K_DEFAULT = 4
 BETA = 1.0
 CACHE_MIN = 30  # 少于该样本数不复用，改走自适应
 
@@ -509,7 +510,7 @@ def main():
     m.add_argument("--model", required=True, help="model_id，逗号分隔，或 all")
     m.add_argument("--abilities", default=",".join(ABILITIES),
                    help="逗号分隔，默认 chat,tool_use,code,reasoning")
-    m.add_argument("--k", type=int, default=K_DEFAULT, help="自适应题数/能力，默认 8")
+    m.add_argument("--k", type=int, default=K_DEFAULT, help="自适应题数/能力，默认 4")
     m.add_argument("--max-requests", type=int, default=0,
                    help="全局请求预算，0 表示不限")
     m.add_argument("--fresh", action="store_true", help="忽略已有实测数据，强制重新测")

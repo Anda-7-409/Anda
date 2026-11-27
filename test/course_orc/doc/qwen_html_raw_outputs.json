@@ -1,0 +1,21 @@
+{
+  "Qwen/Qwen3.5-4B::ocr_transcribe": {
+    "ok": true,
+    "status": 200,
+    "elapsed": 80.11,
+    "content": "\n\n```html\n<table border=\"1\">\n\t<tr>\n\t\t<th>节次</th>\n\t\t<th>星期一</th>\n\t\t<th>星期二</th>\n\t\t<th>星期三</th>\n\t\t<th>星期四</th>\n\t\t<th>星期五</th>\n\t\t<th>星期六</th>\n\t\t<th>星期日</th>\n\t</tr>\n\t<tr>\n\t\t<td>第1,2节</td>\n\t\t<td>高等数学<br>教南101</td>\n\t\t<td></td>\n\t\t<td>大学英语<br>教北202</td>\n\t\t<td></td>\n\t\t<td></td>\n\t\t<td></td>\n\t\t<td></td>\n\t</tr>\n\t<tr>\n\t\t<td>第3,4节</td>\n\t\t<td></td>\n\t\t<td>计算机组成原理<br>实验楼A305</td>\n\t\t<td></td>\n\t\t<td>体育<br>操场</td>\n\t\t<td></td>\n\t\t<td></td>\n\t\t<td></td>\n\t</tr>\n\t<tr>\n\t\t<td>第5,6节</td>\n\t\t<td>线性代数<br>教南205</td>\n\t\t<td></td>\n\t\t<td>Python程序设计<br>信息楼301</td>\n\t\t<td></td>\n\t\t<td></td>\n\t\t<td></td>\n\t\t<td></td>\n\t</tr>\n\t<tr>\n\t\t<td>第7,8节</td>\n\t\t<td></td>\n\t\t<td></td>\n\t\t<td>数据库原理<br>信息楼302</td>\n\t\t<td></td>\n\t\t<td>形势政策<br>教南108</td>\n\t\t<td></td>\n\t\t<td></td>\n\t</tr>\n</table>\n```",
+    "usage": {
+      "prompt_tokens": 1438,
+      "completion_tokens": 1562,
+      "total_tokens": 3000,
+      "completion_tokens_details": {
+        "reasoning_tokens": 1105
+      },
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1438
+    }
+  }
+}

@@ -22,6 +22,8 @@ import hmac
 from datetime import datetime, time, timedelta
 
 from Backend.config import FRONTEND_BASE_URL
+from Backend.database import SessionLocal
+from Backend.service import schedule_config_service
 
 # VALARM 最小提前量（分钟）：预约提醒必须至少提前 5 分钟响铃，留出准备时间
 MIN_LEAD_MIN = 5
@@ -195,15 +197,20 @@ def build_schedule_ics(courses: list, user_id: int) -> str:
             "X-PUBLISHED-TTL:PT12H"]
     # 时段去重：课表没有周次/单双周概念，同一 (weekday,节次区间) 出现多条记录是重复录入
     # （AI 抽取重试、用户重复添加都会造成），全部导出日历必重叠 → 按添加顺序只保留最早一条（重复录入这锅，AI 和用户一起背 (。•́︿•̀。)）
+    with SessionLocal() as db:
+        sched_config = schedule_config_service.get_config(db, user_id)
     seen = set()
     for c in sorted(courses, key=lambda x: x.get("id", 0)):
         key = (c["weekday"], c["start_slot"], c["end_slot"])
         if key in seen:
             continue
         seen.add(key)
-        # 节次→钟点：8:00 起每节 60 分钟、课长 45 分钟（与 routes/reminder.py due 逻辑一致）
-        start_min = 8 * 60 + (c["start_slot"] - 1) * 60
-        end_min = 8 * 60 + (c["end_slot"] - 1) * 60 + 45
+        # 节次→钟点：按用户自定义作息时间（默认 8:00 起、每节 40 分钟）
+        clock = schedule_config_service.course_minutes(
+            sched_config, c["start_slot"], c["end_slot"])
+        if not clock:
+            continue
+        start_min, end_min = clock
         if start_min >= 24 * 60 or end_min >= 24 * 60:
             continue
         # 首次 DTSTART 取"本周该 weekday"（当天该时刻已过则推到下周），之后 RRULE 每周重复

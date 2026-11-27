@@ -96,6 +96,37 @@
         .kb-entry-title { font-size: 13px; font-weight: 600; color: #333; word-break: break-all; }
         .kb-entry-content { font-size: 12px; color: #666; line-height: 1.6; white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
         .kb-empty { font-size: 12px; color: #999; padding: 12px; border: 1px dashed #e4e7ed; border-radius: 10px; text-align: center; }
+        .course-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+        .course-form-grid input, .course-form-grid select { width: 100%; padding: 9px 11px; border: 1px solid #e4e7ed; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+        .course-form-grid input:focus, .course-form-grid select:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+        .course-list { overflow-x: auto; margin-top: 14px; }
+        .schedule-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 12px; }
+        .schedule-table th, .schedule-table td { border: 1px solid #e8edf5; padding: 6px; text-align: center; vertical-align: top; }
+        .schedule-table th { background: #f6f9ff; color: #555; font-weight: 600; }
+        .schedule-table .slot-head { width: 76px; color: #888; font-weight: 400; white-space: nowrap; }
+        .schedule-table td { height: 46px; }
+        .course-chip { background: #e8f0fe; color: #1a73e8; border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; text-align: left; }
+        .course-chip:last-child { margin-bottom: 0; }
+        .course-chip-name { font-weight: 600; word-break: break-all; }
+        .course-chip-meta { color: #666; font-size: 11px; margin-top: 2px; word-break: break-all; }
+        .chip-actions { display: flex; gap: 4px; margin-top: 4px; }
+        .chip-btn { border: none; background: #fff; color: #1a73e8; border-radius: 4px; padding: 1px 5px; font-size: 11px; cursor: pointer; }
+        .chip-btn.danger { color: #e5484d; }
+        .slot-add { color: #c4c9d2; cursor: pointer; font-size: 15px; }
+        .slot-add:hover { color: #1a73e8; }
+        .schedule-options { border: 1px solid #eef0f3; border-radius: 10px; background: #fff; margin-bottom: 12px; }
+        .schedule-options > summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #1a73e8; list-style: none; }
+        .schedule-options > summary::-webkit-details-marker { display: none; }
+        .schedule-options > summary::before { content: '▸ '; }
+        .schedule-options[open] > summary::before { content: '▾ '; }
+        .schedule-options-body { padding: 0 12px 12px; }
+        .slot-time-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+        .slot-time-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
+        .slot-time-row input { width: 100%; padding: 5px 6px; border: 1px solid #e4e7ed; border-radius: 6px; font-size: 12px; }
+        .option-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+        .option-row label { font-size: 12px; color: #555; display: flex; flex-direction: column; gap: 4px; }
+        .option-row select, .option-row input[type="text"] { padding: 7px 9px; border: 1px solid #e4e7ed; border-radius: 6px; font-size: 12px; }
+        .check-row label { flex-direction: row; align-items: center; gap: 4px; }
         #kb-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
         #kb-msg:empty { display: none; }
         .tool-list { display: flex; flex-direction: column; gap: 8px; }
@@ -125,9 +156,13 @@
         .collapsible-body { padding: 18px 24px 22px; }
         .collapsible-body p { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
         .collapsible-body h3 { font-size: 14px; color: #333; margin: 18px 0 10px; }
+        .card.section-collapsible { padding: 0; }
+        .card.section-collapsible > summary { padding: 16px 24px; }
+        .card.section-collapsible > .collapsible-body { padding: 16px 24px 20px; }
+        .card.danger .section-title { color: #c0392b; }
         .section-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 
-        .form-dialog { border: none; border-radius: 16px; padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-shadow: 0 24px 64px rgba(16,24,40,.28); }
+        .form-dialog { position: fixed; inset: 0; margin: auto; border: none; border-radius: 16px; padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-shadow: 0 24px 64px rgba(16,24,40,.28); }
         .form-dialog::backdrop { background: rgba(16,24,40,.46); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
         .dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #fff; border-bottom: 1px solid #eef0f3; }
         .dialog-head h3 { font-size: 16px; color: #222; }
@@ -137,6 +172,14 @@
         .dialog-form .full { grid-column: 1 / -1; }
         .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
         .dialog-tip { font-size: 12px; color: #999; line-height: 1.6; }
+        .ability-test-link { display: inline-block; font-size: 12px; color: #1a73e8; cursor: pointer; text-decoration: none; margin-top: -4px; }
+        .ability-test-link:hover { text-decoration: underline; }
+        .ability-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; }
+        .ability-option { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #444; background: #fbfcfe; border: 1px solid #eef0f3; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+        .ability-option input { width: auto; }
+        .ability-progress { font-size: 13px; line-height: 1.7; color: #555; background: #f6f9ff; border-radius: 8px; padding: 10px 12px; min-height: 40px; margin: 10px 0; }
+        .ability-progress.error { background: #fff1f1; color: #c0392b; }
+        .ability-progress.ok { background: #eaf7ec; color: #2e7d32; }
     </style>
 </head>
 <body>
@@ -146,35 +189,45 @@
         <div class="subtitle">管理账号、模型与登录状态～</div>
         <div id="msg"></div>
 
-        <section class="card">
-            <h2>账号信息</h2>
-            <div class="profile-row"><span>用户名</span><strong id="profile-username">读取中…</strong></div>
-            <div class="profile-row"><span>邮箱</span><strong id="profile-email">读取中…</strong></div>
-        </section>
-
-        <section class="card">
-            <h2>模型配置</h2>
-            <p>可禁用内置模型、填写自己的 API Key、添加 OpenAI 兼容的自定义模型，并调整每个模型的能力权重。所有配置<strong>仅对当前账号生效</strong>，保存在服务端用户配置中；API Key 不会在页面回显。首次保存配置时会自动检测一次模型可用性，之后只在你点击“模型可用性检测”时重新检测。</p>
-            <div id="model-msg"></div>
-
-            <h3>个人 API Key 配置（仅本账号生效）</h3>
-            <div class="api-key-grid" id="api-key-list"></div>
-
-            <h3>模型列表与能力权重</h3>
-            <div class="model-toolbar">
-                <button type="button" class="btn btn-ghost btn-small" id="model-reload">重新读取</button>
-                <button type="button" class="btn btn-ghost btn-small" id="model-probe">模型可用性检测</button>
-                <button type="button" class="btn btn-ghost btn-small" id="model-add">添加模型</button>
-                <button type="button" class="btn btn-secondary btn-small" id="model-save">保存模型配置</button>
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">账号信息</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <div class="profile-row"><span>用户名</span><strong id="profile-username">读取中…</strong></div>
+                <div class="profile-row"><span>邮箱</span><strong id="profile-email">读取中…</strong></div>
             </div>
-            <div class="probe-summary" id="probe-summary"></div>
-            <div class="model-list" id="model-list"></div>
-        </section>
+        </details>
 
-        <details class="section-collapsible" id="tools-section">
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">模型配置</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>可禁用内置模型、填写自己的 API Key、添加 OpenAI 兼容的自定义模型，并调整每个模型的能力权重。所有配置<strong>仅对当前账号生效</strong>，保存在服务端用户配置中；API Key 不会在页面回显。首次保存配置时会自动检测一次模型可用性，之后只在你点击“模型可用性检测”时重新检测。</p>
+                <div id="model-msg"></div>
+
+                <h3>个人 API Key 配置（仅本账号生效）</h3>
+                <div class="api-key-grid" id="api-key-list"></div>
+
+                <h3>模型列表与能力权重</h3>
+                <div class="model-toolbar">
+                    <button type="button" class="btn btn-ghost btn-small" id="model-reload">重新读取</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="model-probe">模型可用性检测</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="model-add">添加模型</button>
+                    <button type="button" class="btn btn-secondary btn-small" id="model-save">保存模型配置</button>
+                </div>
+                <div class="probe-summary" id="probe-summary"></div>
+                <div class="model-list" id="model-list"></div>
+            </div>
+        </details>
+
+        <details class="card section-collapsible" id="tools-section">
             <summary>
                 <span class="section-title">技能工具管理</span>
-                <span class="section-hint">默认收起，点击展开</span>
+                <span class="section-hint">点击展开/收起</span>
             </summary>
             <div class="collapsible-body">
                 <p>默认技能可按账号启用或禁用；自定义技能通过 HTTP 请求调用，安答会把任务文本作为 task 参数发送。所有设置仅对当前账号生效。</p>
@@ -192,43 +245,121 @@
             </div>
         </details>
 
-        <section class="card">
-            <h2>知识库管理</h2>
-            <p>安工大知识库可随时启用或禁用；自建知识库只属于当前账号。新增条目会自动生成向量，安答回答校园与个人知识问题时会自动检索。</p>
-            <div id="kb-msg"></div>
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">知识库管理</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>安工大知识库可随时启用或禁用；自建知识库只属于当前账号。新增条目会自动生成向量，安答回答校园与个人知识问题时会自动检索。</p>
+                <div id="kb-msg"></div>
 
-            <h3>系统知识库</h3>
-            <div class="kb-system-row">
-                <div class="kb-system-info">
-                    <strong>安工大知识库</strong>
-                    <span id="kb-system-status">读取中…</span>
+                <h3>系统知识库</h3>
+                <div class="kb-system-row">
+                    <div class="kb-system-info">
+                        <strong>安工大知识库</strong>
+                        <span id="kb-system-status">读取中…</span>
+                    </div>
+                    <button type="button" class="btn btn-small btn-ghost" id="kb-system-toggle">切换中…</button>
                 </div>
-                <button type="button" class="btn btn-small btn-ghost" id="kb-system-toggle">切换中…</button>
+
+                <h3>我的知识库</h3>
+                <form class="kb-form" id="kb-entry-form">
+                    <input type="text" id="kb-title" placeholder="条目标题，如：我的实验室注意事项" maxlength="128" required>
+                    <textarea id="kb-content" placeholder="输入这条知识的具体内容，安答会把它纳入个人知识库检索" maxlength="5000" required></textarea>
+                    <div>
+                        <button type="submit" class="btn btn-secondary btn-small">添加到个人知识库</button>
+                        <span class="configured off" style="margin-left:8px;">仅当前账号可见</span>
+                    </div>
+                </form>
+                <div class="kb-entries" id="kb-entry-list"></div>
             </div>
+        </details>
 
-            <h3>我的知识库</h3>
-            <form class="kb-form" id="kb-entry-form">
-                <input type="text" id="kb-title" placeholder="条目标题，如：我的实验室注意事项" maxlength="128" required>
-                <textarea id="kb-content" placeholder="输入这条知识的具体内容，安答会把它纳入个人知识库检索" maxlength="5000" required></textarea>
-                <div>
-                    <button type="submit" class="btn btn-secondary btn-small">添加到个人知识库</button>
-                    <span class="configured off" style="margin-left:8px;">仅当前账号可见</span>
-                </div>
-            </form>
-            <div class="kb-entries" id="kb-entry-list"></div>
-        </section>
+        <details class="card section-collapsible" id="schedule-section">
+            <summary>
+                <span class="section-title">课表设置</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>表格展示一周课表：从左到右为周一至周日，从上到下为第 1~12 节。点击课程卡片可编辑/删除，点击空格可直接预填星期与节次；改动会同步到工作台、对话查询与日历订阅。</p>
+                <div id="schedule-msg"></div>
+                <details class="schedule-options">
+                    <summary>显示设置（作息时间 / 节次分组 / 显示内容）</summary>
+                    <div class="schedule-options-body">
+                        <div class="dialog-tip">默认：1至2节 8:00-9:35，3至4节 10:00-11:35，5至6节 14:00-15:35，7至8节 16:00-17:35，9至11节 18:30-21:00，12节 21:05-21:35。</div>
+                        <div class="slot-time-grid" id="slot-time-grid"></div>
+                        <div class="option-row">
+                            <label>节次分组
+                                <select id="group-mode">
+                                    <option value="preset">默认分组（1-2/3-4/5-6/7-8/9-11/12）</option>
+                                    <option value="1">每 1 节一组</option>
+                                    <option value="2">每 2 节一组</option>
+                                    <option value="3">每 3 节一组</option>
+                                    <option value="4">每 4 节一组</option>
+                                    <option value="custom">自定义</option>
+                                </select>
+                            </label>
+                            <label>自定义分组（选“自定义”时生效）
+                                <input type="text" id="custom-groups" placeholder="1-2,3-4,5-7,8-12">
+                            </label>
+                        </div>
+                        <div class="option-row check-row">
+                            <label><input type="checkbox" id="disp-slot" checked> 显示节次</label>
+                            <label><input type="checkbox" id="disp-time" checked> 显示时间段</label>
+                            <label><input type="checkbox" id="disp-teacher" checked> 显示教师</label>
+                            <label><input type="checkbox" id="disp-classroom" checked> 显示教室</label>
+                        </div>
+                        <div class="option-row">
+                            <button type="button" class="btn btn-secondary btn-small" id="schedule-config-save">保存显示设置</button>
+                            <button type="button" class="btn btn-ghost btn-small" id="schedule-config-reset">恢复默认</button>
+                        </div>
+                    </div>
+                </details>
+                <form class="kb-form" id="course-form">
+                    <div class="dialog-tip">按课表顺序填写：课程名 → 星期 → 节次；教室和教师按需补充。</div>
+                    <div class="course-form-grid">
+                        <input type="text" id="course-name" placeholder="课程名，如 高等数学" maxlength="64" required>
+                        <select id="course-weekday" aria-label="星期" required>
+                            <option value="1">周一</option><option value="2">周二</option>
+                            <option value="3">周三</option><option value="4">周四</option>
+                            <option value="5">周五</option><option value="6">周六</option>
+                            <option value="7">周日</option>
+                        </select>
+                        <input type="text" id="course-slots" placeholder="节次，如 1-2 或 3" required>
+                        <input type="text" id="course-classroom" placeholder="教室（可选）" maxlength="64">
+                        <input type="text" id="course-teacher" placeholder="教师（可选）" maxlength="32">
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-secondary btn-small" id="course-submit">添加课程</button>
+                        <button type="button" class="btn btn-ghost btn-small" id="course-cancel" hidden>取消编辑</button>
+                    </div>
+                </form>
+                <div class="course-list" id="course-list"></div>
+            </div>
+        </details>
 
-        <section class="card">
-            <h2>退出登录</h2>
-            <p>退出后需要重新登录；本机保存的对话、备忘和提醒缓存也会一并清除，避免下一位使用者看到残留数据。</p>
-            <button type="button" class="btn btn-secondary" id="logout-btn">退出登录</button>
-        </section>
+        <details class="card section-collapsible">
+            <summary>
+                <span class="section-title">退出登录</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>退出后需要重新登录；本机保存的对话、备忘和提醒缓存也会一并清除，避免下一位使用者看到残留数据。</p>
+                <button type="button" class="btn btn-secondary" id="logout-btn">退出登录</button>
+            </div>
+        </details>
 
-        <section class="card danger">
-            <h2>注销账号</h2>
-            <p>注销后账号、聊天记录、课表、备忘、提醒和云盘文件都会被永久删除，且无法恢复。请确认不再需要使用安答后再操作。</p>
-            <button type="button" class="btn btn-danger" id="delete-open">注销账号</button>
-        </section>
+        <details class="card section-collapsible danger">
+            <summary>
+                <span class="section-title">注销账号</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>注销后账号、聊天记录、课表、备忘、提醒和云盘文件都会被永久删除，且无法恢复。请确认不再需要使用安答后再操作。</p>
+                <button type="button" class="btn btn-danger" id="delete-open">注销账号</button>
+            </div>
+        </details>
 
         <div class="auth-links">
             <a href="./agent_ai.html">← 返回工作台</a>
@@ -274,12 +405,29 @@
             <input type="text" id="custom-key-env" placeholder="Key 环境变量名，留空自动生成；填 - 表示无需 Key">
             <input type="password" id="custom-key" placeholder="该模型的 API Key（可选，仅本账号保存）">
             <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,vision:5" required>
+            <a href="javascript:;" class="ability-test-link full" id="ability-test-link">不知道/不清楚能力水平？点击测试</a>
             <div class="full dialog-tip">添加到列表后仍需点击“保存模型配置”才会持久化。</div>
             <div class="full dialog-actions">
                 <button type="button" class="btn btn-ghost btn-small" data-close-dialog>取消</button>
                 <button type="submit" class="btn btn-secondary btn-small">添加到列表</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="ability-test-dialog" aria-labelledby="ability-test-title">
+        <div class="dialog-head">
+            <h3 id="ability-test-title">测试能力水平</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <div class="dialog-tip">测试会调用上面填写的模型发起少量请求，<strong>可能消耗一些 Token</strong>（每项能力约 4 次请求，tool_use 因工具描述较长消耗更多）。结果仅用于填写能力权重，不会自动保存配置，可随时手动修改。</div>
+            <div class="ability-options" id="ability-options"></div>
+            <div class="ability-progress" id="ability-progress">尚未开始测试。</div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="ability-test-cancel">取消</button>
+                <button type="button" class="btn btn-secondary btn-small" id="ability-test-start">开始测试</button>
+            </div>
+        </div>
     </dialog>
 
     <dialog class="form-dialog" id="tool-dialog" aria-labelledby="tool-dialog-title">
@@ -340,13 +488,15 @@
         document.querySelectorAll('[data-close-dialog]').forEach(button => {
             button.addEventListener('click', () => {
                 const dialog = button.closest('dialog');
-                if (dialog && typeof dialog.close === 'function') dialog.close();
+                if (dialog && typeof dialog.close === 'function'
+                    && !(dialog.id === 'ability-test-dialog' && abilityTestRunning)) dialog.close();
             });
         });
 
         document.querySelectorAll('dialog.form-dialog').forEach(dialog => {
             dialog.addEventListener('click', e => {
-                if (e.target === dialog) dialog.close();
+                if (e.target === dialog
+                    && !(dialog.id === 'ability-test-dialog' && abilityTestRunning)) dialog.close();
             });
         });
 
@@ -354,6 +504,148 @@
         $('tool-add')?.addEventListener('click', () => { resetToolForm(); openDialog('tool-dialog'); });
         $('model-dialog')?.addEventListener('close', () => $('custom-model-form').reset());
         $('tool-dialog')?.addEventListener('close', resetToolForm);
+
+        // ---- 添加模型弹窗：能力权重辅助测试 ----
+        const TEST_ABILITIES = [
+            { id: 'chat', label: '日常对话 chat' },
+            { id: 'tool_use', label: '工具调用 tool_use' },
+            { id: 'code', label: '代码生成 code' },
+            { id: 'reasoning', label: '逻辑推理 reasoning' },
+        ];
+        let abilityTestRunning = false;
+        let abilityTestFinished = false;
+
+        function setAbilityTestButtons(finished) {
+            $('ability-test-cancel').textContent = finished ? '重新测试' : '取消';
+            $('ability-test-start').textContent = finished ? '返回' : '开始测试';
+        }
+
+        function renderAbilityOptions() {
+            $('ability-options').innerHTML = TEST_ABILITIES.map(a => `
+                <label class="ability-option">
+                    <input type="checkbox" value="${a.id}" checked> ${a.label}
+                </label>
+            `).join('');
+        }
+
+        function setAbilityProgress(text, kind = '') {
+            const box = $('ability-progress');
+            box.className = 'ability-progress' + (kind ? ' ' + kind : '');
+            box.textContent = text || '';
+        }
+
+        function mergeAbilityWeights(weights) {
+            let existing = {};
+            try { existing = parseAbilityWeights($('custom-abilities').value); } catch {}
+            Object.assign(existing, weights);
+            $('custom-abilities').value = Object.entries(existing)
+                .map(([k, v]) => `${k}:${v}`).join(',');
+        }
+
+        $('ability-test-link')?.addEventListener('click', () => {
+            abilityTestFinished = false;
+            setAbilityTestButtons(false);
+            renderAbilityOptions();
+            setAbilityProgress('尚未开始测试。');
+            openDialog('ability-test-dialog');
+        });
+
+        $('ability-test-cancel')?.addEventListener('click', () => {
+            if (abilityTestFinished) { runAbilityTest(); return; }
+            if (!abilityTestRunning) closeDialog('ability-test-dialog');
+        });
+
+        $('ability-test-start')?.addEventListener('click', () => {
+            if (abilityTestFinished) { closeDialog('ability-test-dialog'); return; }
+            runAbilityTest();
+        });
+
+        $('ability-test-dialog')?.addEventListener('cancel', e => {
+            if (abilityTestRunning) e.preventDefault();
+        });
+
+        async function runAbilityTest() {
+            const selected = Array.from(document.querySelectorAll('#ability-options input:checked'))
+                .map(input => input.value);
+            if (!selected.length) { setAbilityProgress('请至少选择一项能力。', 'error'); return; }
+
+            const modelId = $('custom-id').value.trim();
+            const endpoint = $('custom-endpoint').value.trim();
+            const modelName = $('custom-name').value.trim() || modelId;
+            if (!modelId || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(modelId)) {
+                setAbilityProgress('请先填写合法的模型 ID。', 'error'); return;
+            }
+            if (!/^https?:\/\//.test(endpoint)) {
+                setAbilityProgress('请先填写合法的 endpoint（http/https）。', 'error'); return;
+            }
+            const envKeyRaw = $('custom-key-env').value.trim();
+            const envKey = envKeyRaw === '-' || envKeyRaw.toLowerCase() === 'none'
+                ? '' : (envKeyRaw || generateEnvKey(modelId));
+            const apiKey = $('custom-key').value.trim();
+
+            const btn = $('ability-test-start');
+            abilityTestRunning = true;
+            abilityTestFinished = false;
+            setAbilityTestButtons(false);
+            $('ability-test-cancel').disabled = true;
+            btn.disabled = true;
+            btn.textContent = '测试中…';
+            let success = false;
+            setAbilityProgress('正在连接模型服务…');
+            try {
+                const res = await fetch('/settings/models/ability-test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({
+                        model_id: modelId, model_name: modelName, endpoint,
+                        api_key: apiKey, api_key_env: envKey, abilities: selected,
+                    }),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || !res.body) {
+                    let detail = '';
+                    try { detail = (await res.json()).message || ''; } catch {}
+                    setAbilityProgress(detail || '测试服务返回异常，请稍后重试。', 'error');
+                    return;
+                }
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let final = null;
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    let pos;
+                    while ((pos = buffer.indexOf('\n\n')) >= 0) {
+                        const chunk = buffer.slice(0, pos);
+                        buffer = buffer.slice(pos + 2);
+                        const line = chunk.split('\n').find(l => l.startsWith('data:'));
+                        if (!line) continue;
+                        let evt;
+                        try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
+                        if (evt.type === 'done') final = evt;
+                        else setAbilityProgress(evt.message || '', evt.type === 'error' ? 'error' : '');
+                    }
+                }
+                if (final && final.weights && Object.keys(final.weights).length) {
+                    success = true;
+                    mergeAbilityWeights(final.weights);
+                    setAbilityProgress((final.message || '测试完成') + '，权重已填入上方输入框。', 'ok');
+                    showModelMsg('能力权重已填入，确认后点击“添加到列表”', true);
+                } else {
+                    setAbilityProgress((final && final.message) || '测试未得到有效结果，请检查 Key 与网络。', 'error');
+                }
+            } catch {
+                setAbilityProgress('网络开小差啦，请稍后再试。', 'error');
+            } finally {
+                abilityTestRunning = false;
+                abilityTestFinished = success;
+                $('ability-test-cancel').disabled = false;
+                btn.disabled = false;
+                setAbilityTestButtons(success);
+            }
+        }
 
         function showMsg(text, ok = false) {
             const box = $('msg');
@@ -1062,10 +1354,282 @@
             }
         });
 
+        // ---- 课表设置：手动增删改课程 ----
+        const WEEK_LABELS = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        let editingCourseId = null;
+        let courseCache = [];
+        let scheduleConfig = null;
+
+        const DEFAULT_SLOT_TIMES = [
+            ['08:00', '08:40'], ['08:55', '09:35'],
+            ['10:00', '10:40'], ['10:55', '11:35'],
+            ['14:00', '14:40'], ['14:55', '15:35'],
+            ['16:00', '16:40'], ['16:55', '17:35'],
+            ['18:30', '19:10'], ['19:25', '20:05'], ['20:20', '21:00'],
+            ['21:05', '21:35'],
+        ].map(([start, end]) => ({ start, end }));
+        const fmtClock = t => String(t || '').replace(/^0/, '');
+
+        function showScheduleMsg(text, ok = false) {
+            const box = $('schedule-msg');
+            box.textContent = text;
+            box.style.color = ok ? '#43a047' : '#e53935';
+        }
+
+        function formatSlots(start, end) {
+            return end > start ? `${start}-${end}` : String(start);
+        }
+
+        function readSlots() {
+            const raw = $('course-slots').value.trim().replace(/[第节]/g, '').trim();
+            const range = raw.match(/^(\d{1,2})\s*[-~—至到]\s*(\d{1,2})$/);
+            if (range) return [Number(range[1]), Number(range[2])];
+            if (/^\d{1,2}$/.test(raw)) { const n = Number(raw); return [n, n]; }
+            return null;
+        }
+
+        function resetCourseForm() {
+            $('course-form').reset();
+            $('course-weekday').value = '1';
+            $('course-slots').value = '';
+            editingCourseId = null;
+            $('course-submit').textContent = '添加课程';
+            $('course-cancel').hidden = true;
+        }
+
+        function startEditCourse(course) {
+            editingCourseId = course.id;
+            $('course-name').value = course.name || '';
+            $('course-weekday').value = String(course.weekday);
+            $('course-slots').value = formatSlots(course.start_slot, course.end_slot);
+            $('course-classroom').value = course.classroom || '';
+            $('course-teacher').value = course.teacher || '';
+            $('course-submit').textContent = '保存修改';
+            $('course-cancel').hidden = false;
+            $('course-name').focus();
+        }
+
+        function renderCourses(courses) {
+            courseCache = courses || [];
+            const slots = (scheduleConfig && scheduleConfig.slot_times) || DEFAULT_SLOT_TIMES;
+            const groups = (scheduleConfig && scheduleConfig.groups) || [[1, 2], [3, 4], [5, 6], [7, 8], [9, 11], [12, 12]];
+            const d = (scheduleConfig && scheduleConfig.display) || {};
+            const showSlot = d.slot !== false, showTime = d.time !== false;
+            const showTeacher = d.teacher !== false, showClassroom = d.classroom !== false;
+            const head = '<tr><th class="slot-head">节次</th>'
+                + WEEK_LABELS.slice(1).map(w => `<th>${w}</th>`).join('') + '</tr>';
+            const rows = groups.map(g => {
+                const [a, b] = g;
+                const label = a === b ? `第${b}节` : `${a}至${b}节`;
+                const time = slots[a - 1] && slots[b - 1]
+                    ? `${fmtClock(slots[a - 1].start)}至${fmtClock(slots[b - 1].end)}` : '';
+                let cells = '';
+                for (let day = 1; day <= 7; day++) {
+                    const items = courseCache.filter(c => c.weekday === day && c.start_slot >= a && c.start_slot <= b);
+                    if (!items.length) {
+                        cells += `<td><span class="slot-add" data-cell-day="${day}" data-cell-from="${a}" data-cell-to="${b}" title="点击预填星期与节次">+</span></td>`;
+                        continue;
+                    }
+                    cells += '<td>' + items.map(c => {
+                        const meta = [];
+                        if (showSlot) meta.push(c.end_slot > c.start_slot
+                            ? `第${c.start_slot}-${c.end_slot}节` : `第${c.start_slot}节`);
+                        if (showTime && slots[c.start_slot - 1] && slots[c.end_slot - 1]) {
+                            meta.push(`${fmtClock(slots[c.start_slot - 1].start)}至${fmtClock(slots[c.end_slot - 1].end)}`);
+                        }
+                        if (showTeacher && c.teacher) meta.push(escapeHtml(c.teacher));
+                        if (showClassroom && c.classroom) meta.push(escapeHtml(c.classroom));
+                        return `
+                            <div class="course-chip">
+                                <div class="course-chip-name">${escapeHtml(c.name)}</div>
+                                ${meta.length ? `<div class="course-chip-meta">${meta.join(' · ')}</div>` : ''}
+                                <div class="chip-actions">
+                                    <button type="button" class="chip-btn" data-course-edit="${c.id}">改</button>
+                                    <button type="button" class="chip-btn danger" data-course-del="${c.id}">删</button>
+                                </div>
+                            </div>`;
+                    }).join('') + '</td>';
+                }
+                return `<tr><th class="slot-head">${showSlot ? label : ''}${showTime && time ? '<br>' + time : ''}</th>${cells}</tr>`;
+            }).join('');
+            $('course-list').innerHTML = `<table class="schedule-table"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+        }
+
+        function renderSlotTimes(times) {
+            $('slot-time-grid').innerHTML = times.map((t, i) => `
+                <label class="slot-time-row">第${i + 1}节
+                    <input type="time" data-slot-start="${i}" value="${t.start}">
+                    <input type="time" data-slot-end="${i}" value="${t.end}">
+                </label>`).join('');
+        }
+
+        function applyScheduleConfig(config) {
+            scheduleConfig = config;
+            renderSlotTimes(config.slot_times || DEFAULT_SLOT_TIMES);
+            $('group-mode').value = config.group_mode || 'preset';
+            $('custom-groups').value = config.custom_groups || '';
+            const d = config.display || {};
+            $('disp-slot').checked = d.slot !== false;
+            $('disp-time').checked = d.time !== false;
+            $('disp-teacher').checked = d.teacher !== false;
+            $('disp-classroom').checked = d.classroom !== false;
+            renderCourses(courseCache);
+        }
+
+        async function loadScheduleConfig() {
+            const res = await api('/settings/schedule-config');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showScheduleMsg(res.data.message || '课表显示设置读取失败');
+                return;
+            }
+            applyScheduleConfig(res.data.data);
+        }
+
+        function collectScheduleConfig() {
+            const times = (scheduleConfig && scheduleConfig.slot_times) || DEFAULT_SLOT_TIMES;
+            return {
+                slot_times: times.map((_, i) => ({
+                    start: document.querySelector(`[data-slot-start="${i}"]`).value,
+                    end: document.querySelector(`[data-slot-end="${i}"]`).value,
+                })),
+                group_mode: $('group-mode').value,
+                custom_groups: $('custom-groups').value.trim(),
+                display: {
+                    slot: $('disp-slot').checked, time: $('disp-time').checked,
+                    teacher: $('disp-teacher').checked, classroom: $('disp-classroom').checked,
+                },
+            };
+        }
+
+        async function saveScheduleConfig(payload) {
+            const btn = $('schedule-config-save');
+            btn.disabled = true;
+            try {
+                const res = await api('/settings/schedule-config', {
+                    method: 'PUT', body: JSON.stringify(payload),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showScheduleMsg(res.data.message || '保存显示设置失败');
+                    return;
+                }
+                await loadScheduleConfig();
+                showScheduleMsg('课表显示设置已保存', true);
+            } catch {
+                showScheduleMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        $('schedule-config-save')?.addEventListener('click', () => saveScheduleConfig(collectScheduleConfig()));
+        $('schedule-config-reset')?.addEventListener('click', () => saveScheduleConfig({
+            slot_times: DEFAULT_SLOT_TIMES,
+            group_mode: 'preset',
+            custom_groups: '1-2,3-4,5-6,7-8,9-11,12',
+            display: { slot: true, time: true, teacher: true, classroom: true },
+        }));
+
+        async function loadCourses() {
+            const res = await api('/schedule/courses');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) {
+                showScheduleMsg(res.data.message || res.data.detail || '课表读取失败');
+                return;
+            }
+            renderCourses(res.data.data || []);
+        }
+
+        $('course-cancel').addEventListener('click', () => {
+            resetCourseForm();
+            showScheduleMsg('已取消编辑');
+        });
+
+        $('course-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = $('course-name').value.trim();
+            const weekday = Number($('course-weekday').value);
+            const slots = readSlots();
+            if (!name) { showScheduleMsg('请填写课程名'); return; }
+            if (!slots) { showScheduleMsg('节次格式应为 1-2 或 3'); return; }
+            const [startSlot, endSlot] = slots;
+            if (startSlot < 1 || startSlot > 12 || endSlot < 1 || endSlot > 12) {
+                showScheduleMsg('节次需在 1~12 之间');
+                return;
+            }
+            if (endSlot < startSlot) { showScheduleMsg('结束节次不能早于开始节次'); return; }
+            const wasEditing = editingCourseId !== null;
+            const payload = {
+                name, teacher: $('course-teacher').value.trim(),
+                classroom: $('course-classroom').value.trim(),
+                weekday, start_slot: startSlot, end_slot: endSlot,
+            };
+            const btn = $('course-submit');
+            btn.disabled = true;
+            try {
+                const res = await api(wasEditing ? `/schedule/courses/${editingCourseId}` : '/schedule/courses', {
+                    method: wasEditing ? 'PUT' : 'POST',
+                    body: JSON.stringify(payload),
+                });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showScheduleMsg(res.data.message || res.data.detail || '保存失败');
+                    return;
+                }
+                resetCourseForm();
+                await loadCourses();
+                showScheduleMsg(wasEditing ? '课程已更新' : '课程已添加', true);
+            } catch {
+                showScheduleMsg('网络开小差啦，请稍后再试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = editingCourseId ? '保存修改' : '添加课程';
+            }
+        });
+
+        $('course-list').addEventListener('click', async e => {
+            const emptyCell = e.target.closest('[data-cell-day]');
+            if (emptyCell) {
+                resetCourseForm();
+                $('course-weekday').value = emptyCell.dataset.cellDay;
+                $('course-slots').value = formatSlots(
+                    Number(emptyCell.dataset.cellFrom), Number(emptyCell.dataset.cellTo));
+                $('course-name').focus();
+                return;
+            }
+            const editBtn = e.target.closest('[data-course-edit]');
+            const delBtn = e.target.closest('[data-course-del]');
+            if (editBtn) {
+                const course = courseCache.find(c => c.id === Number(editBtn.dataset.courseEdit));
+                if (course) startEditCourse(course);
+                return;
+            }
+            if (!delBtn) return;
+            const id = Number(delBtn.dataset.courseDel);
+            const course = courseCache.find(c => c.id === id);
+            if (!course || !confirm(`确定删除「${course.name}」吗？课程每周循环，删了所有星期都不见啦。`)) return;
+            try {
+                const res = await api(`/schedule/courses/${id}`, { method: 'DELETE' });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    showScheduleMsg(res.data.message || '删除失败');
+                    return;
+                }
+                if (editingCourseId === id) resetCourseForm();
+                await loadCourses();
+                showScheduleMsg('课程已删除', true);
+            } catch {
+                showScheduleMsg('网络开小差啦，请稍后再试');
+            }
+        });
+
         loadProfile();
         loadModelConfig();
         loadKnowledge();
         loadTools();
+        loadScheduleConfig();
+        loadCourses();
     </script>
 </body>
 </html>
