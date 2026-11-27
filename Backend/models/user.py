@@ -17,5 +17,6 @@ class User(Base):
     session_expires = Column(DateTime, nullable=True)
     agreement_accepted_at = Column(DateTime, nullable=True)
     agreement_version = Column(String(32), nullable=True)
+    is_admin = Column(Boolean, default=False, nullable=False)   # 默认管理员账号专用；管理统计页鉴权
     created_at = Column(DateTime, default=datetime.utcnow)
 

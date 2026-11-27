@@ -38,11 +38,12 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def inject_user_model_config(request, call_next):
-        # 每个请求按 token 找到用户，把该用户的模型与技能工具配置分别注入上下文；
-        # 未登录请求沿用全局内置模型与默认技能设置。
+        # 每个请求按 token 找到用户，把该用户的模型、技能工具与答题引导配置分别注入上下文；
+        # 未登录请求沿用全局内置模型、默认技能与默认引导模式。
         from AI import model_router, orchestrator
         from .database import SessionLocal
-        from .service import auth_service, user_model_config_service, user_tool_config_service
+        from .service import (auth_service, user_model_config_service, user_privacy_service,
+                              user_tool_config_service)
 
         model_token = None
         tool_token = None
@@ -51,6 +52,8 @@ def create_app() -> FastAPI:
             user = auth_service.resolve_session_user(db, request.headers.get("authorization"))
             if user:
                 model_config = user_model_config_service.get_config(db, user.id)
+                privacy_config = user_privacy_service.get_config(db, user.id)
+                model_config["guidance_mode"] = privacy_config.get("guidance_mode", True)
                 tool_config = user_tool_config_service.get_config(db, user.id)
                 model_token = model_router.set_user_context(model_config)
                 tool_token = orchestrator.set_tool_context(tool_config)
@@ -78,7 +81,8 @@ def create_app() -> FastAPI:
     return app
 
 def register_routes(app: FastAPI):
-    from .routes import auth, agent, schedule, upload, memo, reminder, nav, settings, docs
+    from .routes import (auth, agent, schedule, upload, memo, reminder, nav, settings,
+                         docs, privacy, stats)
     app.include_router(auth.router, prefix="/auth")
     app.include_router(agent.router, prefix="/agent")
     app.include_router(schedule.router, prefix="/schedule")
@@ -88,6 +92,8 @@ def register_routes(app: FastAPI):
     app.include_router(nav.router, prefix="/nav")
     app.include_router(settings.router, prefix="/settings")
     app.include_router(docs.router, prefix="/docs")
+    app.include_router(privacy.router, prefix="/privacy")
+    app.include_router(stats.router, prefix="/stats")
 
 
 app = create_app()

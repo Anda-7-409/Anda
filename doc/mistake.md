@@ -5,6 +5,12 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 39 | 2026-11-27 | 匿名统计被当成总开关，单独勾选的搜索/降级授权被静默忽略 | 【已解决】 | [E39](#e39-2026-11-27--匿名统计总开关导致授权被静默忽略已解决) |
+| 38 | 2026-11-27 | 预览设置页出现 `getBoundingClientRect` 空引用异常 | 【已解决】 | [E38](#e38-2026-11-27--预览原生弹窗导致-getboundingclientrect-异常已解决) |
+| 37 | 2026-11-27 | Vite 开发代理未转发 `/stats`、`/privacy`，控制台显示「统计数据暂不可用」 | 【已解决】 | [E37](#e37-2026-11-27--vite-未代理-statsprivacy-导致统计接口返回-html已解决) |
+| 36 | 2026-11-27 | 从控制台返回工作台后无法再切回控制台，管理员被“困”在工作台 | 【已解决】 | [E36](#e36-2026-11-27--从控制台返回工作台后无法再切回控制台已解决) |
+| 35 | 2026-11-27 | 统计页错误提示统一为“统计加载失败”，像未完成项目 | 【已解决】 | [E35](#e35-2026-11-27--统计页错误提示像未完成项目已解决) |
+| 34 | 2026-11-27 | 管理员登录后进入 AI 工作台而非管理控制台 | 【已解决】 | [E34](#e34-2026-11-27--管理员登录进入工作台而非控制台已解决) |
 | 33 | 2026-11-27 | Termux 精简版移除 `Backend/test/` 后，设置页路由导入报 `ModuleNotFoundError: No module named 'Backend.test'` | 【已解决】 | [E33](#e33-2026-11-27--termux-精简版移除-backendtest-后导入失败已解决) |
 | 32 | 2026-11-27 | 设置页课表“删”按钮无反应，删除请求根本没发出 | 【已解决】 | [E32](#e32-2026-11-27--课表删除按钮无反应已解决) |
 | 31 | 2026-11-27 | 图片写课表时模型只列星期五课程，把今日课表快照当成图片识别结果 | 【已解决】 | [E31](#e31-2026-11-27--误把今日课表快照当作图片识别结果已解决) |
@@ -38,6 +44,82 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E39：2026-11-27 · 匿名统计总开关导致授权被静默忽略【已解决】
+
+**现象**：首用对话框允许三项独立勾选，但用户若只勾“搜索反馈共建”或“降级故障上报”、不勾“匿名统计”，后端不会写入任何统计事件。用户明确给出的授权被系统静默丢弃，与 opt-in 语义相悖。
+
+**根因**：`stats_service.record_chat_event()` 开头写了 `if not allow_stats: return False`，把匿名统计当成了另外两项的前置总开关。
+
+**解决**：
+
+- 三项改为真正独立：任意一项开启即写入一行 `stats_event`，每列只按对应授权填写，其余留 `null` / 空；
+- `StatsEvent` 新增 `stats_consented` 列并加旧库迁移；`summary()` 只用 `stats_consented=True` 的行计算对话量趋势、工具 Top 5 和模型命中分布，反馈与降级卡片仍用各自授权字段；
+- 新增 `stats_total` 字段，避免只有子授权数据时被前端误判为“还没有统计数据”。
+
+**验证**：仅开启搜索反馈时写入 `stats_consented=False, kb_hit=True, search_fallback=True, degraded=None`；仅开启降级时写入 `degraded=True`；三项全关不写入；汇总里 `stats_total=0` 但反馈与降级卡片分别有 1 条，说明隔离正确。
+
+---
+
+## E38：2026-11-27 · 预览原生弹窗导致 getBoundingClientRect 异常【已解决】
+
+**现象**：IDE 内置浏览器预览 `settings.html` 时报 `Uncaught TypeError: Cannot read properties of null (reading 'getBoundingClientRect')`，堆栈为匿名函数，页面脚本里搜不到该调用。
+
+**根因**：CodeBuddy WebView 会注入“原生 alert 覆盖脚本”（控制台可见 `[CodeBuddy] Native alert override installed`），原生 `alert/confirm` 在预览里走注入逻辑，尝试对不存在的浮层节点取 `getBoundingClientRect`。设置页删除自定义技能仍使用原生 `confirm()`，触发该异常；同一问题也曾在课表删除上表现为“点了没反应”。
+
+**解决**：删除自定义技能改为页面内 `#tool-delete-dialog` 确认弹窗，删除中禁用按钮、失败在弹窗内显示原因；设置页自此不再有 `alert/confirm/prompt` 调用。
+
+**验证**：重新打开设置页，浏览器控制台 error 数为 0；`node --check` 通过；全局搜索设置页无原生弹窗调用。
+
+---
+
+## E37：2026-11-27 · Vite 未代理 /stats、/privacy 导致统计接口返回 HTML【已解决】
+
+**现象**：管理控制台顶部显示「统计数据暂不可用 / 统计服务返回了异常结果，请稍后重试」。同样配置下首用同意弹窗、设置页隐私开关在开发环境也不生效。
+
+**根因**：`Frontend/vite.config.js` 的 `server.proxy` 只列了旧接口前缀，`/stats`、`/privacy` 未配置。前端在 5173 上请求 `/stats/summary` 时，Vite 当成普通前端路由回退返回 `index.html`（HTTP 200、`Content-Type: text/html`）。`stats.html` 的 `res.json()` 解析失败得到 `{}`，`body.code !== 0` 成立，于是落入笼统的异常分支。后端 8000 上的接口本身正常（未带 token 时正确返回 401 JSON）。
+
+**解决**：在 `vite.config.js` 的 proxy 中补充 `/privacy`、`/stats` 两条转发规则；同时在 `stats.html` 的 `load()` 中检测 `Content-Type: text/html`，明确提示「统计接口未连通 / 请在 vite.config.js 补充 /stats 代理」，避免再次误导为服务异常。
+
+**验证**：`curl http://localhost:5173/stats/summary` 与 `/privacy/config` 均返回后端 JSON 401（未带 token），不再是 HTML；页面 JS 语法检查通过。
+
+---
+
+## E36：2026-11-27 · 从控制台返回工作台后无法再切回控制台【已解决】
+
+**现象**：管理员从管理控制台点「← 返回工作台」进入 `agent_ai.html` 后，找不到入口回到控制台；只能退出重新登录才能再进。
+
+**根因**：工作台的 `📊 统计` 按钮默认 `display:none`，依赖进入页面后异步请求 `/stats/accessible` 才显示。返回工作台时若该请求未完成/失败，按钮就一直藏着；且按钮文案「统计」不够明确，不像一个切换入口。
+
+**解决**：登录成功后把 `is_admin` 缓存到 `localStorage`；工作台顶栏增加常驻的 `🖥️ 控制台` 切换按钮，页面加载时若缓存为管理员立即显示，再用 `/stats/accessible` 服务端结果复核（防止权限已变）；退出登录/401/注销时同步清除 `is_admin` 缓存。
+
+**验证**：登录、返回工作台、再次进入控制台的路径连通；普通用户按钮始终隐藏；四个页面内联 JS 语法检查通过。
+
+---
+
+## E35：2026-11-27 · 统计页错误提示像未完成项目【已解决】
+
+**现象**：管理控制台顶部出现「统计加载失败」「后端连不上，请确认服务已启动」等裸提示，容易被当成没做完的功能或故障。
+
+**根因**：`Frontend/pages/stats.html` 的 `load()` 只按「成功 / 403 / 其他」三分支处理，所有异常都落到同一个 `body.message || '统计加载失败'`，没有区分权限、登录、网络、服务维护和空数据。
+
+**解决**：改为分类状态卡片（图标 + 标题 + 完整说明 + 操作入口）：网络异常→「暂时无法连接统计服务」；401→「登录状态已过期」；403→「当前账号没有管理权限」；5xx→「统计服务维护中」；其他→「统计数据暂不可用」；成功但无数据→「还没有统计数据」（正常空态，不报错）。除权限不足外均提供「重新加载」，文案明确说明不影响对话功能。
+
+**验证**：六种状态的文案与操作均通过代码检查，页面 JS 语法通过。
+
+---
+
+## E34：2026-11-27 · 管理员登录进入工作台而非控制台【已解决】
+
+**现象**：用 `admin` 登录后落到 AI 工作台 `agent_ai.html`，而不是刚做的管理控制台。
+
+**根因**：`Frontend/index.html` 登录成功后写死 `location.href = './pages/agent_ai.html'`，没有按角色分流；登录接口也没有返回角色信息。
+
+**解决**：`auth_service.login()` 返回 `is_admin`（统一由 `auth_service.is_admin()` 判定：`user.is_admin` 优先，`ADMIN_USER_ID` 仅作覆盖）；`POST /auth/login` 与 `GET /auth/me` 透出该字段；登录页据此分流——管理员进 `stats.html`，普通用户进 `agent_ai.html`。
+
+**验证**：登录响应含 `is_admin`，管理员 true、普通用户 false；管理员/普通用户统计接口分别 200/403。
 
 ---
 

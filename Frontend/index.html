@@ -92,7 +92,9 @@
                 const data = await res.json();
                 if (res.ok) {
                     localStorage.setItem('token', data.data.token);
-                    location.href = './pages/agent_ai.html'; // 登录成功直奔主战场 agent_ai.html（第 1 期实现的正主）
+                    localStorage.setItem('is_admin', data.data.is_admin ? '1' : '0');
+                    // 管理员登录进管理控制台；普通用户进 AI 工作台
+                    location.href = data.data.is_admin ? './pages/stats.html' : './pages/agent_ai.html';
                 } else {
                     msg.textContent = data.message || '登录没成功呢 (＞﹏＜) 再核对一下嘛~';
                 }

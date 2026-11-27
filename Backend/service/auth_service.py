@@ -13,7 +13,9 @@ from typing import Optional
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
-from Backend.config import FRONTEND_BASE_URL, SESSION_TTL_SECONDS, TOKEN_TTL_SECONDS, UPLOAD_DIR
+from Backend.config import (ADMIN_USER_ID, DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD,
+                            DEFAULT_ADMIN_USERNAME, FRONTEND_BASE_URL, SESSION_TTL_SECONDS,
+                            TOKEN_TTL_SECONDS, UPLOAD_DIR)
 from Backend.database import get_db
 from Backend.models.chat import ChatMessage
 from Backend.models.memo import Memo
@@ -73,6 +75,42 @@ _UNIFIED_FORGOT_MSG = "若该邮箱已注册，重置链接将发送至邮箱，
 
 def _expires(ttl: int) -> datetime:
     return datetime.utcnow() + timedelta(seconds=ttl)
+
+
+def is_admin(user) -> bool:
+    """统一管理员判定：is_admin 标记为准，ADMIN_USER_ID 仅作显式覆盖。"""
+    if not user:
+        return False
+    return bool(getattr(user, "is_admin", False)) or (ADMIN_USER_ID is not None and user.id == ADMIN_USER_ID)
+
+
+def ensure_default_admin(db: Session) -> dict:
+    """首次启动建默认管理员（已激活、直接可登录）；同名账号已存在则只补管理员标记，不覆盖密码。"""
+    admin = db.query(User).filter(User.username == DEFAULT_ADMIN_USERNAME).first()
+    if admin:
+        if not admin.is_admin or not admin.is_active:
+            admin.is_admin = True
+            admin.is_active = True
+            db.commit()
+            log.info("默认管理员账号已存在 -> 补齐管理员标记与激活状态 user_id=%s", admin.id)
+        return {"ok": True, "created": False, "user_id": admin.id}
+
+    email = DEFAULT_ADMIN_EMAIL
+    if db.query(User).filter(User.email == email).first():
+        email = f"admin+{secrets.token_hex(4)}@anda.local"   # 邮箱被占用时换一个，不让初始化失败
+    try:
+        admin = User(username=DEFAULT_ADMIN_USERNAME, email=email,
+                     password_hash=hash_password(DEFAULT_ADMIN_PASSWORD),
+                     is_active=True, is_admin=True,
+                     agreement_accepted_at=datetime.utcnow())
+        db.add(admin)
+        db.commit()
+        log.info("默认管理员已创建 -> %s（user_id=%s）(๑•̀ㅂ•́)و✧", DEFAULT_ADMIN_USERNAME, admin.id)
+        return {"ok": True, "created": True, "user_id": admin.id}
+    except Exception:
+        db.rollback()
+        log.exception("默认管理员创建失败 (╯°□°）╯︵ ┻━┻")
+        return {"ok": False, "message": "默认管理员创建失败"}
 
 
 def register_user(db: Session, username: str, password: str, email: str,
@@ -164,7 +202,8 @@ def login(db: Session, username: str, password: str, client_ip: str = "") -> dic
     user.session_expires = _expires(SESSION_TTL_SECONDS)
     db.commit()
     log.info("登录成功 -> user=%s（ip=%s）ヾ(≧▽≦*)o", username, client_ip)
-    return {"ok": True, "message": "登录成功啦！ヾ(≧▽≦*)o", "token": token, "expires_in": SESSION_TTL_SECONDS}
+    return {"ok": True, "message": "登录成功啦！ヾ(≧▽≦*)o", "token": token,
+            "expires_in": SESSION_TTL_SECONDS, "is_admin": is_admin(user)}
 
 
 def logout_user(db: Session, authorization: Optional[str]) -> None:

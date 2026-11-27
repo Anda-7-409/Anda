@@ -36,6 +36,8 @@ def _migrate_user_columns():
                 conn.execute(text(f"ALTER TABLE user ADD COLUMN {col} DATETIME"))
         if "agreement_version" not in cols:
             conn.execute(text("ALTER TABLE user ADD COLUMN agreement_version VARCHAR(32)"))
+        if "is_admin" not in cols:
+            conn.execute(text("ALTER TABLE user ADD COLUMN is_admin BOOLEAN DEFAULT 0"))
         conn.commit()
 
 def _migrate_user_model_config_columns():
@@ -51,12 +53,40 @@ def _migrate_user_model_config_columns():
             conn.execute(text("ALTER TABLE user_model_config ADD COLUMN system_kb_enabled BOOLEAN DEFAULT 1"))
         conn.commit()
 
+def _migrate_user_privacy_columns():
+    # 旧库升级：新增答题引导模式，默认开启
+    with engine.connect() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(user_privacy)"))}
+        if "guidance_mode" not in cols:
+            conn.execute(text("ALTER TABLE user_privacy ADD COLUMN guidance_mode BOOLEAN DEFAULT 1"))
+        conn.commit()
+
+
+def _migrate_stats_event_columns():
+    # 旧库升级：三项隐私授权改为彼此独立，需要标记每行是否来自匿名统计授权
+    with engine.connect() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(stats_event)"))}
+        if "stats_consented" not in cols:
+            conn.execute(text("ALTER TABLE stats_event ADD COLUMN stats_consented BOOLEAN DEFAULT 0"))
+        conn.commit()
+
+
 def init_db():
     Data_Dir.mkdir(parents=True, exist_ok=True)
-    from Backend.models import user, schedule, schedule_config, memo, reminder, chat, model_config, user_knowledge, user_tool
+    from Backend.models import (user, schedule, schedule_config, memo, reminder, chat, model_config,
+                                user_knowledge, user_tool, user_privacy, stats_event)
     Base.metadata.create_all(bind=engine)
     _migrate_user_columns()
     _migrate_user_model_config_columns()
+    _migrate_user_privacy_columns()
+    _migrate_stats_event_columns()
+    # 默认管理员账号：库就绪后立即补建；已存在则不覆盖其密码
+    from Backend.service import auth_service
+    db = SessionLocal()
+    try:
+        auth_service.ensure_default_admin(db)
+    finally:
+        db.close()
     print(f"[database] 数据库已就绪 (๑•̀ㅂ•́)و✧ {APP_DB_PATH.as_posix()}")
 
 def close_db():

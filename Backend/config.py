@@ -23,6 +23,23 @@ _load_env()
 QQ_EMAIL_USER = os.environ.get("QQ_EMAIL_USER","")
 QQ_EMAIL_AUTH_CODE = os.environ.get("QQ_EMAIL_AUTH_CODE","")
 
+# 默认管理员：首次启动自动建号（已激活，跳过邮箱验证）；可用环境变量覆盖，部署后建议改密码
+DEFAULT_ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+DEFAULT_ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Anda@admin")
+DEFAULT_ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@anda.local")
+
+# 管理员鉴权：以 user.is_admin 为准；ADMIN_USER_ID 仅作显式覆盖（兼容旧部署）
+def _env_admin_id():
+    raw = os.environ.get("ADMIN_USER_ID")
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+ADMIN_USER_ID = _env_admin_id()
+
 FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL","https://anda.dpdns.org")
 
 TOKEN_TTL_SECONDS = 15 * 60

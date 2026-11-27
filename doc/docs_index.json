@@ -19,6 +19,26 @@
       "icon": "📄",
       "version": "1.0",
       "public": true
+    },
+    {
+      "slug": "admin-console-guide",
+      "title": "安答管理控制台操作文档",
+      "category": "使用帮助",
+      "description": "管理员如何进入控制台、五类统计卡片的口径、权限与登录状态处理，以及常见问题排查。",
+      "file": "管理控制台操作文档.md",
+      "icon": "🖥️",
+      "version": "1.0",
+      "public": false
+    },
+    {
+      "slug": "privacy-consent-details",
+      "title": "隐私与数据授权三项说明",
+      "category": "协议条款",
+      "description": "详细说明匿名统计、搜索反馈共建、降级故障上报三项授权各自采集什么、不采集什么，以及与管理控制台的关系。",
+      "file": "隐私与数据授权三项说明.md",
+      "icon": "🔒",
+      "version": "1.0",
+      "public": true
     }
   ]
 }

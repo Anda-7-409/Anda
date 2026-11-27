@@ -163,13 +163,20 @@ def _normalize(ctx):
     return [{"role": "assistant" if m.get("role") == "ai" else m.get("role", "user"),
              "content": m.get("content", "")} for m in (ctx or [])]
 
+def _system_prompt() -> str:
+    prompt = prompts.P("orchestrator.sys_fc")
+    if model_router.user_context().get("guidance_mode", True):
+        prompt += "\n\n" + prompts.P("orchestrator.guidance_mode")
+    return prompt
+
+
 def run(user_id, utterance, ctx=None, ref_block="", refs=None):
     t0 = time.monotonic()
     log.info("Agent 开始 -> user_id=%s utterance=%s（refs=%d）(๑•̀ㅂ•́)و✧",
              user_id, (utterance or "").replace("\n", " ")[:40], len(refs or []))
     user_msg = f"{ref_block}\n\n{utterance}" if ref_block else utterance
     messages = [*_normalize(ctx), {"role": "user", "content": user_msg}]
-    messages.insert(0, {"role": "system", "content": prompts.P("orchestrator.sys_fc")})
+    messages.insert(0, {"role": "system", "content": _system_prompt()})
     tool_calls, answer, provider = [], "", ""
 
     # 图片引用先读图：本次带了图片且请求涉及图片内容时，确定性地先取识别结果再进 FC。
@@ -267,7 +274,7 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
              user_id, (utterance or "").replace("\n", " ")[:40], len(refs or []))
     user_msg = f"{ref_block}\n\n{utterance}" if ref_block else utterance
     messages = [*_normalize(ctx), {"role": "user", "content": user_msg}]
-    messages.insert(0, {"role": "system", "content": prompts.P("orchestrator.sys_fc")})
+    messages.insert(0, {"role": "system", "content": _system_prompt()})
     tool_calls, answer, provider = [], "", ""
 
     # 图片引用预读（流式）：先广播工具事件与识别结果，再让 FC 基于真实内容决定是否写课表

@@ -141,6 +141,11 @@
         .tool-form input:focus, .tool-form textarea:focus, .tool-form select:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
         .tool-form textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
         .tool-form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .tool-field { display: flex; flex-direction: column; gap: 4px; }
+        .tool-field.full { grid-column: 1 / -1; }
+        .tool-field > label { font-size: 13px; font-weight: 600; color: #333; }
+        .tool-hint { font-size: 12px; color: #999; line-height: 1.5; }
+        .tool-example { font-size: 12px; color: #1a73e8; background: #f6f9ff; border-radius: 6px; padding: 6px 8px; word-break: break-all; }
         #tool-msg { font-size: 13px; min-height: 18px; margin-bottom: 12px; }
         #tool-msg:empty { display: none; }
 
@@ -197,6 +202,22 @@
             <div class="collapsible-body">
                 <div class="profile-row"><span>用户名</span><strong id="profile-username">读取中…</strong></div>
                 <div class="profile-row"><span>邮箱</span><strong id="profile-email">读取中…</strong></div>
+            </div>
+        </details>
+
+        <!-- 隐私与数据：独立分组，不并入模型设置 -->
+        <details class="card section-collapsible" open>
+            <summary>
+                <span class="section-title">隐私与数据</span>
+                <span class="section-hint">点击展开/收起</span>
+            </summary>
+            <div class="collapsible-body">
+                <p>三项数据授权默认全部关闭；只有开启后才会写入对应统计数据，关闭后立即生效（下一次请求起不再采集）。统计只保存计数与分类，不含任何对话内容；自定义模型统一显示为「自定义」。答题引导模式默认开启，可按账号关闭。</p>
+                <div class="profile-row"><span>匿名统计<br><small style="color:#999">对话量、工具调用次数、降级触发次数</small></span><input type="checkbox" id="privacy-stats" style="accent-color:#1a73e8;width:16px;height:16px"></div>
+                <div class="profile-row"><span>搜索反馈共建<br><small style="color:#999">未命中知识库的提问用于扩充知识库；个人知识库命中不采集</small></span><input type="checkbox" id="privacy-search" style="accent-color:#1a73e8;width:16px;height:16px"></div>
+                <div class="profile-row"><span>降级故障上报<br><small style="color:#999">触发时间、失败模型名（自定义脱敏）、错误类型</small></span><input type="checkbox" id="privacy-degrade" style="accent-color:#1a73e8;width:16px;height:16px"></div>
+                <div class="profile-row"><span>答题引导模式<br><small style="color:#999">默认开启；遇到题目或求答案时先给思路和部分过程，你明确确认后才给完整答案</small></span><input type="checkbox" id="privacy-guidance" checked style="accent-color:#1a73e8;width:16px;height:16px"></div>
+                <div id="privacy-msg" style="font-size:12px;color:#43a047;min-height:18px;margin-top:8px"></div>
             </div>
         </details>
 
@@ -430,6 +451,21 @@
         </div>
     </dialog>
 
+    <dialog class="form-dialog" id="tool-delete-dialog" aria-labelledby="tool-delete-title">
+        <div class="dialog-head">
+            <h3 id="tool-delete-title">确认删除技能</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <div class="modal-tip" id="tool-delete-tip"></div>
+            <div class="modal-msg" id="tool-delete-msg"></div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="tool-delete-cancel">取消</button>
+                <button type="button" class="btn btn-danger btn-small" id="tool-delete-confirm">确认删除</button>
+            </div>
+        </div>
+    </dialog>
+
     <dialog class="form-dialog" id="course-delete-dialog" aria-labelledby="course-delete-title">
         <div class="dialog-head">
             <h3 id="course-delete-title">确认删除课程</h3>
@@ -451,19 +487,59 @@
             <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
         </div>
         <form class="tool-form dialog-form" id="tool-form">
-            <input type="text" id="tool-name" placeholder="技能名称，如 weather_query" maxlength="64" required>
-            <select id="tool-method">
-                <option value="POST">POST</option>
-                <option value="GET">GET</option>
-            </select>
-            <input type="text" id="tool-endpoint" placeholder="https://api.example.com/v1/tool" required>
-            <input type="password" id="tool-key" placeholder="API Key（可选，留空保持原值）">
-            <input type="number" id="tool-timeout" placeholder="超时秒数 1~60" value="15" min="1" max="60">
-            <textarea class="full" id="tool-desc" placeholder="技能描述：告诉模型什么时候调用这个技能" required></textarea>
-            <textarea class="full" id="tool-body" placeholder='请求体模板 JSON，如 {"source":"anda"}'>{}</textarea>
-            <div class="full">
-                <label><input type="checkbox" id="tool-enabled" checked> 启用</label>
+            <div class="full dialog-tip">自定义技能就是一个 HTTP 接口：安答会把用户任务放进 <code>task</code> 参数发给它，再把返回结果整理成回答。下面带 * 的是必填项。</div>
+
+            <div class="tool-field">
+                <label for="tool-name">技能名称 *</label>
+                <input type="text" id="tool-name" placeholder="如 weather_query" maxlength="64" required>
+                <div class="tool-hint">给技能起个唯一名字，方便识别和管理，例如 course_query。</div>
             </div>
+
+            <div class="tool-field">
+                <label for="tool-method">请求方式</label>
+                <select id="tool-method">
+                    <option value="POST">POST（推荐）</option>
+                    <option value="GET">GET</option>
+                </select>
+                <div class="tool-hint">POST：把 task 放在请求体里；GET：把 task 拼到网址后面。</div>
+            </div>
+
+            <div class="tool-field full">
+                <label for="tool-endpoint">接口地址 *</label>
+                <input type="text" id="tool-endpoint" placeholder="https://api.example.com/v1/tool" required>
+                <div class="tool-hint">填写完整的 http/https 地址，安答会直接请求它。</div>
+            </div>
+
+            <div class="tool-field full">
+                <label for="tool-desc">技能描述 *</label>
+                <textarea id="tool-desc" placeholder="例如：查询天气、空气质量等实时信息，用户问明天天气时使用" required></textarea>
+                <div class="tool-hint">告诉模型“什么时候该用这个技能”，写得越具体，调用越准。</div>
+            </div>
+
+            <div class="tool-field">
+                <label for="tool-key">API Key（可选）</label>
+                <input type="password" id="tool-key" placeholder="留空表示不传或保持原值" autocomplete="off">
+                <div class="tool-hint">填了会作为 <code>Authorization: Bearer …</code> 请求头发送；修改技能时留空表示不改。</div>
+            </div>
+
+            <div class="tool-field">
+                <label for="tool-timeout">超时时间（秒）</label>
+                <input type="number" id="tool-timeout" placeholder="1~60，默认 15" value="15" min="1" max="60">
+                <div class="tool-hint">接口超过这个时间没响应就判定失败。普通查询填 5~15 秒，复杂任务可填 30~60 秒。</div>
+            </div>
+
+            <div class="tool-field full">
+                <label for="tool-body">请求体模板（仅 POST 生效）</label>
+                <textarea id="tool-body" placeholder='{"source":"anda"}'>{}</textarea>
+                <div class="tool-hint">这里写固定参数；安答会自动加上 <code>task</code> 字段（同名会被覆盖）。不需要固定参数就留 <code>{}</code>。</div>
+                <div class="tool-example">示例：{"source":"anda","format":"json"} → 实际发送 {"source":"anda","format":"json","task":"查询合肥天气"}</div>
+            </div>
+
+            <div class="tool-field full">
+                <label><input type="checkbox" id="tool-enabled" checked> 启用这个技能</label>
+                <div class="tool-hint">关闭后技能仍在列表里，但模型不会调用它。</div>
+            </div>
+
             <div class="full dialog-actions">
                 <button type="button" class="btn btn-ghost btn-small" id="tool-cancel">取消</button>
                 <button type="submit" class="btn btn-secondary btn-small" id="tool-submit">添加技能</button>
@@ -675,7 +751,7 @@
         }
 
         function clearLocalState() {
-            ['token', 'agent_history', 'memos', 'reminders'].forEach(key => localStorage.removeItem(key));
+            ['token', 'is_admin', 'agent_history', 'memos', 'reminders'].forEach(key => localStorage.removeItem(key));
         }
 
         function handleAuthFailure(status) {
@@ -1166,6 +1242,7 @@
 
         let toolConfig = { default_tools: [], custom_tools: [] };
         let editingToolId = '';
+        let pendingDeleteToolId = null;
 
         function showToolMsg(text, ok = false) {
             const box = $('tool-msg');
@@ -1263,18 +1340,13 @@
             });
 
             customList.querySelectorAll('[data-custom-delete]').forEach(button => {
-                button.addEventListener('click', async () => {
-                    if (!confirm('确定删除这个自定义技能吗？')) return;
-                    const id = button.dataset.customDelete;
-                    const res = await api(`/settings/tools/custom/${encodeURIComponent(id)}`, { method: 'DELETE' });
-                    if (handleAuthFailure(res.status)) return;
-                    if (!res.ok || res.data.code !== 0) {
-                        showToolMsg(res.data.message || res.data.detail || '删除失败');
-                        return;
-                    }
-                    if (editingToolId === id) resetToolForm();
-                    applyToolView(res.data.data);
-                    showToolMsg(res.data.message || '已删除', true);
+                button.addEventListener('click', () => {
+                    const tool = (toolConfig.custom_tools || []).find(item => item.id === button.dataset.customDelete);
+                    pendingDeleteToolId = button.dataset.customDelete;
+                    $('tool-delete-tip').textContent =
+                        `确定删除技能「${tool ? tool.name : pendingDeleteToolId}」吗？删除后模型将无法再调用它。`;
+                    $('tool-delete-msg').textContent = '';
+                    openDialog('tool-delete-dialog');
                 });
             });
         }
@@ -1604,6 +1676,38 @@
             }
         });
 
+        $('tool-delete-cancel').addEventListener('click', () => {
+            pendingDeleteToolId = null;
+            closeDialog('tool-delete-dialog');
+        });
+
+        $('tool-delete-dialog').addEventListener('close', () => { pendingDeleteToolId = null; });
+
+        $('tool-delete-confirm').addEventListener('click', async () => {
+            const id = pendingDeleteToolId;
+            if (!id) return;
+            const btn = $('tool-delete-confirm');
+            btn.disabled = true;
+            btn.textContent = '删除中…';
+            try {
+                const res = await api(`/settings/tools/custom/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                if (handleAuthFailure(res.status)) return;
+                if (!res.ok || res.data.code !== 0) {
+                    $('tool-delete-msg').textContent = res.data.message || res.data.detail || '删除失败';
+                    return;
+                }
+                closeDialog('tool-delete-dialog');
+                if (editingToolId === id) resetToolForm();
+                applyToolView(res.data.data);
+                showToolMsg(res.data.message || '已删除', true);
+            } catch {
+                $('tool-delete-msg').textContent = '网络开小差啦，请稍后再试';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '确认删除';
+            }
+        });
+
         function openCourseDeleteDialog(course) {
             pendingDeleteCourseId = course.id;
             $('course-delete-tip').textContent =
@@ -1668,7 +1772,38 @@
             if (course) openCourseDeleteDialog(course);
         });
 
+        // 隐私与数据：四个开关独立保存、即时生效
+        async function loadPrivacy() {
+            const res = await api('/privacy/config');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) return;
+            const cfg = res.data.data || {};
+            $('privacy-stats').checked = !!cfg.allow_stats;
+            $('privacy-search').checked = !!cfg.allow_search_feedback;
+            $('privacy-degrade').checked = !!cfg.allow_degrade_report;
+            $('privacy-guidance').checked = cfg.guidance_mode !== false;
+        }
+
+        async function savePrivacy(field, checked) {
+            const res = await api('/privacy/consent', {
+                method: 'POST', body: JSON.stringify({ [field]: checked })
+            });
+            const tip = $('privacy-msg');
+            const ok = res.ok && res.data.code === 0;
+            tip.style.color = ok ? '#43a047' : '#e5484d';
+            tip.textContent = ok ? '已保存，立即生效' : (res.data.message || '保存失败，请重试');
+            if (!ok) await loadPrivacy();   // 失败回滚勾选状态，别让界面说谎
+            setTimeout(() => { tip.textContent = ''; }, 3000);
+        }
+
+        [['privacy-stats', 'stats'], ['privacy-search', 'search'],
+         ['privacy-degrade', 'degrade'], ['privacy-guidance', 'guidance']]
+            .forEach(([id, field]) => {
+                $(id).addEventListener('change', e => savePrivacy(field, e.target.checked));
+            });
+
         loadProfile();
+        loadPrivacy();
         loadModelConfig();
         loadKnowledge();
         loadTools();

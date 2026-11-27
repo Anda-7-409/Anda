@@ -30,6 +30,11 @@ def _user_context() -> dict:
     return _USER_MODEL_CONTEXT.get() or {}
 
 
+def user_context() -> dict:
+    """供上层读取当前请求的用户级行为配置（如答题引导模式）。"""
+    return dict(_user_context())
+
+
 # 综合权重系数：最终得分 = QUALITY_W * 质量分 + SPEED_W * 等待评分
 # 分比由 test/model_ability_weight/test_weight_ratio.py 回放实测数据确定：
 # 0.90 起低成功率模型会成为 chat 首选，安全区间 0.85~0.89，取中点 0.87。

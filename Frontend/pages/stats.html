@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理控制台 - 安答：校园AI Agent助手</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; min-height:100vh; background:linear-gradient(135deg,#dbeafe 0%,#ede9fe 100%); background-attachment:fixed; color:#333; }
+        .container { max-width:1080px; margin:40px auto; padding:24px; }
+        .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+        .logo { font-size:26px; font-weight:bold; color:#1a73e8; }
+        .back { padding:8px 14px; border:none; border-radius:9px; background:#fff; color:#1a73e8; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 2px 8px rgba(26,115,232,.12); }
+        .hint { text-align:center; color:#666; font-size:13px; line-height:1.7; margin-bottom:20px; }
+        .msg { margin-bottom:14px; }
+        .state { display:flex; align-items:flex-start; gap:12px; background:#fff; border:1px solid #e8edf5; border-radius:14px; padding:16px 18px; box-shadow:0 4px 12px rgba(26,115,232,.08); }
+        .state .ico { font-size:22px; line-height:1.2; }
+        .state .body { flex:1; }
+        .state h3 { font-size:14px; color:#333; margin-bottom:4px; }
+        .state p { font-size:12.5px; color:#888; line-height:1.7; }
+        .state .act { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; }
+        .state button { border:none; border-radius:8px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; }
+        .state .primary { background:#1a73e8; color:#fff; }
+        .state .ghost { background:#f2f4f7; color:#666; }
+        .state.info { border-color:#d7e8ff; }
+        .state.warn { border-color:#ffe0b2; }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; }
+        .card { background:#fff; border-radius:16px; padding:20px 22px; border:1px solid rgba(255,255,255,.8); box-shadow:0 1px 2px rgba(26,115,232,.10),0 4px 12px rgba(26,115,232,.10),0 20px 40px rgba(26,115,232,.14); }
+        .card.wide { grid-column:1 / -1; }
+        .card h2 { font-size:15px; color:#222; margin-bottom:4px; }
+        .card .sub { font-size:12px; color:#999; margin-bottom:14px; }
+        .kpi { display:flex; gap:12px; flex-wrap:wrap; }
+        .kpi > div { flex:1; min-width:130px; background:#f6f9ff; border-radius:12px; padding:14px; }
+        .kpi strong { display:block; font-size:24px; color:#1a73e8; }
+        .kpi span { font-size:12px; color:#888; }
+        .bar-row { display:flex; align-items:center; gap:10px; font-size:12.5px; margin:9px 0; }
+        .bar-row .name { width:112px; flex-shrink:0; color:#555; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .bar-row .track { flex:1; height:10px; background:#f0f3f8; border-radius:6px; overflow:hidden; }
+        .bar-row .fill { height:100%; background:linear-gradient(90deg,#1a73e8,#6366f1); border-radius:6px; }
+        .bar-row .num { width:46px; text-align:right; color:#666; font-variant-numeric:tabular-nums; }
+        .chart { width:100%; height:190px; }
+        .axis { font-size:10px; fill:#999; }
+        .empty { font-size:12.5px; color:#aaa; padding:12px 0; }
+        .footer { text-align:center; color:#999; font-size:12px; margin:28px 0 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="topbar">
+            <div class="logo">安 答 · 管理控制台</div>
+            <button type="button" class="back" onclick="location.href='./agent_ai.html'">← 返回工作台</button>
+        </div>
+        <div class="hint">管理员控制台 · 仅展示聚合数据，无对话明细；自定义模型统一显示为「自定义」。统计范围：近 30 天。</div>
+        <div class="msg" id="msg"></div>
+        <div class="grid" id="grid">
+            <div class="card wide">
+                <h2>近 30 天对话量趋势</h2>
+                <div class="sub">按日聚合的统计事件数</div>
+                <svg class="chart" id="trend" viewBox="0 0 1000 190" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="card">
+                <h2>工具调用 Top 5</h2>
+                <div class="sub">按工具名展开计数</div>
+                <div id="tools"></div>
+            </div>
+            <div class="card">
+                <h2>模型命中分布</h2>
+                <div class="sub">仅展示 provider 前缀；自定义模型已脱敏</div>
+                <div id="providers"></div>
+            </div>
+            <div class="card">
+                <h2>知识库命中 vs 搜索兜底</h2>
+                <div class="sub">仅统计开启「搜索反馈共建」用户的事件</div>
+                <div class="kpi" id="knowledge"></div>
+            </div>
+            <div class="card">
+                <h2>降级触发次数</h2>
+                <div class="sub">仅统计开启「降级故障上报」用户的事件</div>
+                <div id="degraded"></div>
+            </div>
+        </div>
+        <div class="footer">数据只在用户显式同意后写入 · 安答 Anda</div>
+    </div>
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) { location.href = '../index.html'; }
+        const $ = id => document.getElementById(id);
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+            ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+        function bars(el, rows, nameKey) {
+            if (!rows || !rows.length) { el.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+            const max = Math.max(...rows.map(r => r.count), 1);
+            el.innerHTML = rows.map(r => `
+                <div class="bar-row">
+                    <span class="name" title="${esc(r[nameKey])}">${esc(r[nameKey])}</span>
+                    <span class="track"><span class="fill" style="width:${Math.max(2, r.count / max * 100)}%"></span></span>
+                    <span class="num">${r.count}</span>
+                </div>`).join('');
+        }
+
+        function trend(daily) {
+            const svg = $('trend');
+            const w = 1000, h = 190, pad = 24;
+            const values = (daily || []).map(d => d.count || 0);
+            if (!values.length) { svg.innerHTML = '<line x1="24" y1="160" x2="976" y2="160" stroke="#e8edf5"/><text class="axis" x="500" y="90" text-anchor="middle">暂无数据</text>'; return; }
+            const max = Math.max(...values, 1);
+            const x = i => pad + i * (w - 2 * pad) / Math.max(1, values.length - 1);
+            const y = v => h - 30 - v / max * (h - 55);
+            const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+            const area = `M${x(0).toFixed(1)},${h - 30} L${pts.split(' ').join(' L')} L${x(values.length - 1).toFixed(1)},${h - 30} Z`;
+            const labels = (daily || []).map((d, i) =>
+                (i % 5 === 0 || i === values.length - 1)
+                    ? `<text class="axis" x="${x(i)}" y="${h - 8}" text-anchor="middle">${esc((d.date || '').slice(5))}</text>` : '').join('');
+            svg.innerHTML = `
+                <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1a73e8" stop-opacity=".28"/>
+                    <stop offset="100%" stop-color="#1a73e8" stop-opacity="0"/>
+                </linearGradient></defs>
+                <line x1="${pad}" y1="${h - 30}" x2="${w - pad}" y2="${h - 30}" stroke="#e8edf5"/>
+                <path d="${area}" fill="url(#ga)"/>
+                <polyline points="${pts}" fill="none" stroke="#1a73e8" stroke-width="2.5" stroke-linejoin="round"/>
+                ${values.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="#1a73e8"><title>${esc(daily[i].date)}：${v} 次</title></circle>`).join('')}
+                <text class="axis" x="${pad}" y="14">峰值 ${max}</text>
+                ${labels}`;
+        }
+
+        // 状态提示：区分「正常无数据 / 权限不足 / 登录过期 / 服务暂不可用 / 网络异常」，
+        // 全部用完整、面向用户的文案，避免像未完成项目一样的裸错误提示
+        function showState(icon, title, detail, actions, tone) {
+            const buttons = (actions || []).map(a =>
+                `<button type="button" class="${a.primary ? 'primary' : 'ghost'}" onclick="${a.onclick}">${esc(a.label)}</button>`
+            ).join('');
+            $('msg').innerHTML = `<div class="state ${tone || 'info'}">
+                <div class="ico">${icon}</div>
+                <div class="body"><h3>${esc(title)}</h3><p>${esc(detail)}</p>
+                ${buttons ? `<div class="act">${buttons}</div>` : ''}</div></div>`;
+        }
+
+        async function load() {
+            $('msg').innerHTML = '';
+            let res;
+            try {
+                res = await fetch('/stats/summary', { headers: { Authorization: 'Bearer ' + token } });
+            } catch {
+                showState('🔌', '暂时无法连接统计服务',
+                    '网络连接不稳定或服务正在启动，请稍后重试。你的对话数据不受影响。',
+                    [{ label: '重新加载', primary: true, onclick: 'load()' }], 'warn');
+                return;
+            }
+            if (res.status === 401) {
+                showState('🔒', '登录状态已过期',
+                    '为了保障数据安全，请重新登录后再查看管理控制台。',
+                    [{ label: '重新登录', primary: true, onclick: "location.href='../index.html'" }], 'warn');
+                return;
+            }
+            if (res.status === 403) {
+                $('grid').style.display = 'none';
+                showState('🛡️', '当前账号没有管理权限',
+                    '管理控制台仅对管理员开放。如需查看，请联系管理员开通权限。',
+                    [{ label: '返回工作台', primary: true, onclick: "location.href='./agent_ai.html'" }], 'warn');
+                return;
+            }
+            if (res.status >= 500) {
+                showState('🛠️', '统计服务维护中',
+                    '统计服务暂时不可用，我们正在处理，请稍后重试。这不影响安答的正常对话。',
+                    [{ label: '重新加载', primary: true, onclick: 'load()' }], 'warn');
+                return;
+            }
+            // 前端开发服务器没代理 /stats 时，Vite 会回退返回 index.html（200 但内容是 HTML），
+            // 这时不要再说“接口异常”，明确提示配置问题
+            if ((res.headers.get('content-type') || '').includes('text/html')) {
+                showState('🔧', '统计接口未连通',
+                    '前端开发服务器尚未把 /stats 转发到后端。请在 vite.config.js 的 proxy 中补充 /stats，重启前端服务后重试。',
+                    [{ label: '重新加载', primary: true, onclick: 'load()' }], 'warn');
+                return;
+            }
+            let body;
+            try { body = await res.json(); } catch { body = {}; }
+            if (!res.ok || body.code !== 0) {
+                showState('📊', '统计数据暂不可用',
+                    body.message || '统计服务返回了异常结果，请稍后重试。',
+                    [{ label: '重新加载', primary: true, onclick: 'load()' }], 'warn');
+                return;
+            }
+            const d = body.data || {};
+            trend(d.daily);
+            bars($('tools'), d.top_tools, 'name');
+            bars($('providers'), d.providers, 'provider');
+            const k = d.knowledge || {};
+            $('knowledge').innerHTML = `
+                <div><strong>${k.kb_hit_rate || 0}%</strong><span>知识库命中率</span></div>
+                <div><strong>${k.kb_hit_count || 0}</strong><span>命中次数</span></div>
+                <div><strong>${k.search_fallback_count || 0}</strong><span>搜索兜底次数</span></div>`;
+            bars($('degraded'), d.degraded, 'type');
+            if (!d.total) {
+                showState('🌱', '还没有统计数据',
+                    '用户开启数据授权并产生对话后，这里会自动汇总展示近 30 天的运行情况。',
+                    [], 'info');
+            }
+        }
+        load();
+    </script>
+</body>
+</html>

@@ -82,7 +82,8 @@ def login(req: Login_must, request: Request, db: Session = Depends(get_db)):
     result = auth_service.login(db, req.username, req.password, client_ip=_client_ip(request))
     if not result["ok"]:
         return _fail(result["message"])
-    return _ok(result["message"], {"token": result["token"], "expires_in": result["expires_in"]})
+    return _ok(result["message"], {"token": result["token"], "expires_in": result["expires_in"],
+                                   "is_admin": result["is_admin"]})
 
 
 @router.post("/logout")
@@ -94,7 +95,8 @@ def logout(authorization: Optional[str] = Header(default=None), db: Session = De
 @router.get("/me")
 def me(user: User = Depends(auth_service.get_current_user)):
     # 查头比token，判断是否过期
-    return _ok(data={"user_id": user.id, "username": user.username, "email": user.email})
+    return _ok(data={"user_id": user.id, "username": user.username, "email": user.email,
+                     "is_admin": auth_service.is_admin(user)})
 
 
 @router.post("/delete_account")

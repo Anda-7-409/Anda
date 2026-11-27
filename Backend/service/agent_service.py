@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from Backend.models.memo import Memo
 from Backend.models.user import User
-from Backend.service import chat_history_service, memo_service, nav_service, reminder_service, schedule_service, upload_service
+from Backend.service import (chat_history_service, memo_service, nav_service, reminder_service,
+                             schedule_service, stats_service, upload_service)
 from Backend.service import ics_service
 from tool import web_search   
 from tool import doc_parse    
@@ -279,6 +280,8 @@ def chat(db: Session, user: User, utterance: str, context=None, refs=None, chat_
         ref_block = f"{user_block}\n\n{ref_block}" if ref_block else user_block
     ctx = list(context) if context else chat_history_service.recall_window(db, user.id)
     result = orchestrator.run(user.id, utterance.strip(), ctx, ref_block=ref_block, refs=list(refs or []))
+    # 每次会话只写一行统计事件，写入前由 stats_service 查用户授权（默认全关，不勾不写）
+    stats_service.record_chat_event(db, user.id, result.get("tool_calls"), result.get("provider", ""))
     if chat_id:
         # 带上 chat_id 才落库；页面记录与模型记忆同源（app.db/chat_message）
         chat_history_service.save_message(db, user.id, chat_id, "user", utterance.strip())
@@ -295,16 +298,21 @@ def chat_stream(db: Session, user: User, utterance: str, refs=None, chat_id=None
     ctx = chat_history_service.recall_window(db, user.id)   # 先取旧上下文再存本轮提问，模型不会重复看到当前问题
     if chat_id:
         chat_history_service.save_message(db, user.id, chat_id, "user", utterance.strip())
-    answer, reasoning = "", ""
+    answer, reasoning, provider = "", "", ""
+    tool_calls = []
     try:
         for ev in orchestrator.run_stream(user.id, utterance.strip(), ctx,
                                           ref_block=ref_block, refs=list(refs or [])):
             yield ev
             if ev["type"] == "tools":
                 for t in ev.get("tool_calls") or []:
+                    tool_calls.append({"tool_name": t.get("tool_name", ""),
+                                       "status": t.get("status", "")})
                     chat_history_service.save_message(
                         db, user.id, chat_id, "tool",
                         json.dumps(t.get("result"), ensure_ascii=False), tool=t.get("tool_name", ""))
+            elif ev["type"] == "done":
+                provider = ev.get("provider") or provider
             elif ev["type"] == "content":
                 answer += ev["delta"]
             elif ev["type"] == "reasoning":
@@ -313,3 +321,4 @@ def chat_stream(db: Session, user: User, utterance: str, refs=None, chat_id=None
         # finally 保证客户端中途断开时已生成的部分也落库（GeneratorExit 同样走 finally）——断连不丢字，全靠它兜底 (。•́︿•̀。)
         if chat_id and (answer or reasoning):
             chat_history_service.save_message(db, user.id, chat_id, "ai", answer, reasoning=reasoning)
+        stats_service.record_chat_event(db, user.id, tool_calls, provider)

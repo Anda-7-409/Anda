@@ -6,6 +6,283 @@
 
 ## 版本记录
 
+### 2026-11-27 · 设置页新增答题引导模式
+
+#### 本次内容
+
+- 在设置页“隐私与数据”区域新增“答题引导模式”开关，默认勾选，按账号持久化。
+- `user_privacy` 表新增 `guidance_mode` 字段，默认 `true`，并提供旧库迁移。
+- `/privacy/config` 与 `/privacy/consent` 支持读取和设置 `guidance_mode`；该开关不参与数据授权 `consent_at` 判断。
+- 请求中间件把 `guidance_mode` 注入模型路由上下文。
+- `AI/prompt.json` 新增 `orchestrator.guidance_mode`：答题类问题先给思路和部分过程，用户明确确认后才给完整答案。
+- `orchestrator` 的系统提示词按开关动态拼接引导规则；关闭时不注入。
+
+#### 验证结果
+
+- Python 语法检查通过。
+- 设置页 JavaScript `node --check` 通过。
+- 数据库迁移后 `user_privacy` 包含 `guidance_mode` 字段。
+- 无记录时默认 `guidance_mode=true`；单独关闭/开启可独立保存且不改变 `consent_at`。
+- 开启时系统提示词包含答题引导规则，关闭时不包含；未登录默认按开启处理。
+- `/privacy/config`、`/privacy/consent` 接口正常注册。
+
+***
+
+### 2026-11-27 · 三项隐私授权改为真正独立
+
+#### 本次内容
+
+- 修复“匿名统计是另外两项总开关”的设计错误：任意一项授权开启即写入统计事件，只写用户明确授权的列。
+- `StatsEvent` 新增 `stats_consented` 字段并补旧库迁移；`summary()` 仅用该字段为真的行计算对话量趋势、工具 Top 5、模型命中分布，知识库反馈与降级卡片仍按各自字段统计。
+- 汇总新增 `stats_total`，避免只有子授权数据时前端误判为空。
+- 同步更新 `隐私与数据授权三项说明.md`，移除“总开关”表述，说明三项互不为前提。
+- 相关错误记录见 `doc/mistake.md` E39。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 三项授权关系 | 匿名统计是总开关 | 三项彼此独立，勾选即生效 |
+| 只勾搜索/降级 | 不写入任何数据 | 写入对应授权字段，不计入匿名统计卡片 |
+| 汇总隔离 | 无 | `stats_consented` 字段区分 |
+| 空状态判断 | 只看 `total` | 新增 `stats_total`，避免误判 |
+
+#### 验证结果
+
+- 仅搜索授权：写入 `stats_consented=False, kb_hit=True, search_fallback=True`；仅降级授权：写入 `degraded=True`；三项全关不写入。
+- 汇总验证：`stats_total=0`，但反馈与降级卡片分别有数据，隔离正确。
+- Python 语法检查通过。
+
+***
+
+### 2026-11-27 · 新增管理控制台与隐私三项授权文档
+
+#### 本次内容
+
+- 新增 `doc/管理控制台操作文档.md`：说明管理员进入方式、权限校验、五类统计卡片口径、数据来源字段、状态提示与常见问题排查。
+- 新增 `doc/隐私与数据授权三项说明.md`：逐项说明匿名统计、搜索反馈共建、降级故障上报的采集范围、前置条件、不采集内容、控制台对应关系与撤回方式，并明确匿名统计是另外两项的总开关。
+- `doc/docs_index.json` 注册两份文档：控制台操作文档设为仅登录可见（`public: false`），隐私三项说明设为公开（`public: true`）。
+- 文档中如实描述了当前实现口径：统计不保存提问原文；搜索反馈共建只写布尔标记；降级上报只写布尔标记与 provider 分类。
+- 补充“首用对话框：数据与改进计划”章节，说明新用户首次进入工作台的三项 opt-in、默认全不勾、可稍后再选、只询问一次与随时撤回。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 文档中心文档数 | 2 | 4 |
+| 管理控制台说明 | 无 | 独立操作文档，登录后可见 |
+| 三项隐私授权说明 | 仅在设置页有一行小字 | 独立详细文档，公开可见 |
+| 统计口径描述 | 散落在代码与页面提示 | 集中、按实现如实说明 |
+
+#### 验证结果
+
+- `docs_index.json` 格式合法；`doc_service` 验证公开列表 3 份、登录后列表 4 份，两份新文档读取成功，未登录读取控制台文档被拒绝。
+
+***
+
+### 2026-11-27 · 清除设置页原生弹窗导致的预览报错
+
+#### 本次内容
+
+- 设置页“删除自定义技能”从浏览器原生 `confirm()` 改为页面内确认弹窗 `#tool-delete-dialog`，删除中禁用按钮、失败在弹窗内反馈。
+- 设置页已无 `alert()` / `confirm()` / `prompt()` 调用；内嵌预览里 CodeBuddy 会注入原生 alert 覆盖脚本，原生弹窗会触发 `getBoundingClientRect` 空引用报错。
+- 相关错误记录见 `doc/mistake.md` E38。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 删除技能确认 | 原生 `confirm()` | 页面内 `<dialog>` 确认弹窗 |
+| 预览控制台 | `getBoundingClientRect` 空引用报错 | 重新加载后 0 条 error |
+| 设置页原生弹窗 | 1 处 | 0 处 |
+
+#### 验证结果
+
+- 设置页内联 JavaScript `node --check` 通过；全局搜索确认无原生弹窗调用。
+- IDE 内置浏览器重新打开设置页，控制台 error 计数为 0。
+
+***
+
+### 2026-11-27 · 自定义技能表单补充字段说明
+
+#### 本次内容
+
+- 设置页“新增自定义技能”弹窗由裸输入框改为带标签、说明和示例的表单：技能名称、请求方式、接口地址、技能描述、API Key、超时时间、请求体模板、启用状态均标注用途。
+- 重点解释原先看不懂的 `15`：明确为“超时时间（秒）”，1~60 秒、默认 15，超过时间没响应即判失败，并给出普通查询与复杂任务建议值。
+- 补充调用契约说明：安答把任务放进 `task` 参数；POST 放在请求体、GET 拼到 URL；API Key 作为 `Authorization: Bearer` 发送；请求体模板会自动附加 `task`。
+- 所有字段 ID 保持不变，新增/编辑/删除逻辑无需修改。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 字段呈现 | 只有 placeholder，没有标签 | 每项有标题 + 用途说明 |
+| 超时时间 | 一个数字框显示 `15` | “超时时间（秒）”，说明范围 1~60、默认 15 及取值建议 |
+| 调用方式 | 用户看不懂怎么传参 | 顶部与字段旁说明 `task` 参数、GET/POST 差异 |
+| 请求体模板 | 只写“JSON，如 …” | 说明固定参数与自动附加的 `task`，附完整示例 |
+| 字段 ID / 接口 | 原样 | 完全不变 |
+
+#### 验证结果
+
+- 设置页内联 JavaScript `node --check` 通过；表单所需字段 ID 全部存在。
+
+***
+
+### 2026-11-27 · 优化对话输入框下方按钮 UI
+
+#### 本次内容
+
+- `Frontend/pages/agent_ai.html`：左下角定位/上传按钮收进统一胶囊工具组，改为圆角方形并补齐 hover / active / 键盘焦点态。
+- 发送按钮改为与全站一致的蓝紫渐变，加入发送图标、`Ctrl + Enter` 快捷键提示、生成中旋转 loading 状态与文案切换。
+- 移动端隐藏快捷键提示并压缩发送按钮宽度，避免拥挤。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 工具按钮 | 两个散落的 34px 蓝色圆形按钮 |  grouped 胶囊容器 + 36px 圆角按钮，悬停/按下/焦点反馈完整 |
+| 发送按钮 | 34px 三段渐变 + 厚重阴影，纯文字「发送 ✧」 | 40px 蓝紫渐变 + ➤ 图标，生成中显示 spinner 与「生成中」 |
+| 快捷键提示 | 只在 textarea placeholder 里 | 按钮旁常驻 `Ctrl + Enter` 提示（移动端隐藏） |
+| 键盘可达性 | 无焦点样式 | `:focus-visible` 焦点环 |
+
+#### 验证结果
+
+- 页面内联 JS 语法、HTML 标签配对、`git diff --check` 均通过；按钮 ID 与事件绑定保持不变。
+
+***
+
+### 2026-11-27 · 修复开发代理缺失导致的统计接口异常提示
+
+#### 本次内容
+
+- 记录问题到 `doc/mistake.md` E37（Vite 未代理 `/stats`、`/privacy`，接口返回 HTML 被误判为统计异常）。
+- `Frontend/vite.config.js`：dev proxy 补充 `/privacy`、`/stats` → `http://localhost:8000`。
+- `Frontend/pages/stats.html`：识别 `Content-Type: text/html` 响应，给出「统计接口未连通」的明确配置提示，替代笼统的异常文案。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| `/stats`、`/privacy` 开发代理 | 未配置，5173 返回 index.html | 转发到 8000 后端 |
+| HTML 响应 | `res.json()` 得到 `{}`，显示「统计数据暂不可用」 | 明确提示「统计接口未连通」及修复方法 |
+| 首用同意弹窗/隐私开关 | 开发环境被 HTML 响应卡住 | 随 `/privacy` 代理恢复 |
+
+#### 验证结果
+
+- `curl localhost:5173/stats/summary`、`/privacy/config` 均返回后端 401 JSON（不再是 HTML）。
+- 页面 JS 语法检查通过。
+
+***
+
+### 2026-11-27 · 控制台错误提示优化与工作台切换按钮
+
+#### 本次内容
+
+- 记录三个已解决问题到 `doc/mistake.md` E34–E36（管理员登录落点、错误提示笼统、无法切回控制台）。
+- `Frontend/pages/stats.html`：错误提示改为分类状态卡片（网络 / 401 / 403 / 5xx / 异常 / 空数据），提供「重新加载」「返回工作台」「重新登录」等操作；空数据为正常空态而非错误。
+- `Frontend/index.html`：登录时缓存 `is_admin`；`Frontend/pages/agent_ai.html`：管理员常驻 `🖥️ 控制台` 切换按钮，先用缓存立即显示、再以 `/stats/accessible` 复核；401 时清除缓存。
+- `Frontend/pages/settings.html`：注销/退出清理 `is_admin` 缓存，避免账号切换后残留管理员标记。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 控制台错误提示 | 统一「统计加载失败」，像未完成项目 | 六种分类状态卡片，文案完整并带操作入口 |
+| 空数据 | 与故障混在一起 | 正常空态「还没有统计数据」 |
+| 返回控制台 | 无入口，需重新登录 | 工作台顶栏常驻「🖥️ 控制台」按钮，仅管理员可见 |
+| 管理员缓存 | 无 | 登录写入、退出/401/注销清除，并由服务端复核 |
+
+#### 验证结果
+
+- 四个页面内联 JS 语法检查通过；关键字段与按钮绑定已核对（登录缓存、按钮显隐、状态提示分支）。
+
+***
+
+### 2026-11-27 · 管理员登录直达管理控制台
+
+#### 本次内容
+
+- `Backend/config.py`：新增统一 `ADMIN_USER_ID` 解析（未设置时为 `None`，非法值安全忽略）。
+- `Backend/service/auth_service.py`：新增 `is_admin(user)` 统一判定；`login()` 在登录结果中返回 `is_admin`。
+- `Backend/routes/auth.py`：`POST /auth/login` 与 `GET /auth/me` 响应体新增 `is_admin` 字段。
+- `Backend/routes/stats.py`：鉴权改用 `auth_service.is_admin()`，与登录判定同源，避免两处规则不一致。
+- `Frontend/index.html`：登录成功后按 `is_admin` 分流——管理员进 `./pages/stats.html` 管理控制台，普通用户进 `./pages/agent_ai.html` AI 工作台。
+- `Frontend/pages/stats.html`：标题与页眉改为「管理控制台」，明确这是管理员界面而非聊天工作台。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 管理员登录落点 | 统一跳 AI 工作台 `agent_ai.html` | 管理员跳管理控制台 `stats.html`；普通用户不变 |
+| 角色信息来源 | 前端需再调 `/stats/accessible` 判断 | 登录响应直接带 `is_admin`，无需额外请求 |
+| 管理员判定 | `stats.py` 与登录各自解析 | `auth_service.is_admin()` 单一实现 |
+| 控制台返回 | — | 控制台保留「← 返回工作台」按钮，管理员仍可使用 AI 功能 |
+
+#### 验证结果
+
+- 6 项自测通过：登录响应带 `is_admin=true`、`/auth/login` 与 `/auth/me` 均含该字段、普通用户为 false、普通用户入口隐藏且 `summary` 返回 403。
+- 登录页与控制台页内联 JS 语法检查通过；后端全量编译通过。
+
+***
+
+### 2026-11-27 · 新增默认管理员账号 admin
+
+#### 本次内容
+
+- `Backend/models/user.py`：新增 `is_admin` 布尔字段；`Backend/database.py` 的旧库迁移补齐该列（默认 0）。
+- `Backend/config.py`：新增 `ADMIN_USERNAME` / `ADMIN_PASSWORD` / `ADMIN_EMAIL` 环境变量，默认值分别为 `admin` / `Anda@admin` / `admin@anda.local`。
+- `Backend/service/auth_service.py`：新增 `ensure_default_admin()`，在 `init_db()` 中调用；首次启动自动建**已激活**的管理员，重复启动不覆盖用户改过的密码；同名账号已存在时只补齐管理员标记与激活状态。
+- `Backend/routes/stats.py`：管理统计鉴权由「`ADMIN_USER_ID` 默认 1」改为「`user.is_admin` 为准，`ADMIN_USER_ID` 仅作显式环境变量覆盖（兼容旧部署）」。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 管理员身份 | 靠 `ADMIN_USER_ID`（未配置时默认用户 1） | 数据库 `user.is_admin`；可用 `ADMIN_USER_ID` 显式覆盖 |
+| 默认账号 | 无，需自行注册并激活 | 首次启动自动建 `admin`，密码 `Anda@admin`，无需邮箱激活 |
+| 重启影响 | — | 不重置已有 admin 密码；只补齐标记/激活状态 |
+| 登录 | 普通注册需邮件激活 | `admin` 直接登录即可访问统计页 |
+
+#### 验证结果
+
+- 11 项内存库自测全部通过：建号、哈希存储、默认邮箱、重复启动不覆盖密码、admin 登录、管理员/普通用户统计鉴权 200/403、旧库 `is_admin` 列迁移。
+- 现有 `Data/app.db` 中 `admin`（user_id=5）已激活且为管理员，密码校验 `Anda@admin` 通过。
+- 安全提示：默认密码写入配置默认值，部署后请通过环境变量 `ADMIN_PASSWORD` 覆盖或在设置页改密码。
+
+***
+
+### 2026-11-27 · 新增管理统计层与用户同意机制
+
+#### 本次内容
+
+- 依据 [docs/CodeBuddy实施规格_统计层与同意机制.md](../docs/CodeBuddy实施规格_统计层与同意机制.md) 实现第一至七部分（第八部分「引导模式」为第二优先级，本次未做）。
+- 新增 `Backend/models/user_privacy.py`、`Backend/models/stats_event.py`；`Backend/database.py` 注册建表，旧库首次启动自动补齐两张表。
+- 新增 `Backend/service/user_privacy_service.py`（默认全关、逐项更新、首次选择写 `consent_at`）与 `Backend/service/stats_service.py`（写入门控 + 五个聚合 + provider 脱敏）。
+- 新增 `Backend/routes/privacy.py`（`GET /privacy/config`、`POST /privacy/consent`）、`Backend/routes/stats.py`（`GET /stats/summary` 管理员 403、`GET /stats/accessible`），并在 `Backend/app.py` 挂载。
+- `Backend/service/agent_service.py`：`chat` / `chat_stream` 在 orchestrator 完成后各写一行 `StatsEvent`，流式路径在 `finally` 中落库，统计异常不影响对话。
+- `Frontend/pages/agent_ai.html`：首用「数据与改进计划」弹窗（默认全不勾，后端 `consent_at` 判重，只弹一次）+ 管理员「📊 统计」入口。
+- `Frontend/pages/settings.html`：新增独立「隐私与数据」分组，三个开关逐项保存、即时生效；失败回滚勾选状态。
+- 新增 `Frontend/pages/stats.html`：管理员统计页，纯 SVG 折线 + CSS 柱状图，无第三方图表库。
+
+#### 改动对照
+
+| 项目 | 改动前 | 改动后 |
+| --- | --- | --- |
+| 数据采集 | 无任何统计记录 | 默认关闭；用户显式勾选后才写，每次会话一行 |
+| 对话内容 | 聊天记录直存 `chat_message` | 统计表只有 tools_used / provider / 三个布尔字段，无对话文本 |
+| 模型展示 | 无统计展示 | 非内置 provider 前缀统一显示「自定义」，真实 model_id 不进入统计页 |
+| 知识库 | 无反馈采集 | 仅系统库命中计入；个人知识库命中不采集 |
+| 统计入口 | 无 | 仅管理员可见；`/stats/summary` 非管理员返回 403 |
+| 用户选择 | 无记录 | `consent_at` 记录首次选择，首用弹窗不再重复出现 |
+
+#### 验证结果
+
+- 24 项内存库自测全部通过：默认零写入、开关即时启停、三个字段独立门控、个人知识库排除、自定义 provider 脱敏、管理员 403、chat/chat_stream 均只写一行、聚合无对话文本。
+- `.venv` 下 `Backend` 全量编译通过，应用导入成功并注册 `/privacy/*`、`/stats/*` 路由；三个页面内联 JS 语法与 HTML 标签配对均通过检查。
+- 环境注意：系统 `python` 无项目依赖，验证须用 `.venv\Scripts\python.exe`（见 `doc/mistake.md` E3）。
+
+***
+
 ### 2026-11-27 · 新增 Termux 精简部署版
 
 #### 本次内容

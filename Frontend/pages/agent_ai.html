@@ -105,6 +105,20 @@ body.is-resizing { user-select:none; }
 .pv-error .pv-err-icon { display:block; font-size:36px; margin-bottom:10px; }
 @media (prefers-reduced-motion: reduce) { .preview-card { animation:none; } }
 /* 轻提示：toast 小纸条 */
+/* 首用数据与改进计划同意弹窗：默认全不勾，用户明确选择前不写任何统计 */
+.privacy-mask { display:none; position:fixed; inset:0; z-index:90; background:rgba(16,24,40,.52); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:20px; }
+.privacy-mask.show { display:flex; }
+.privacy-dialog { width:min(480px,100%); max-height:90vh; overflow:auto; background:#fff; border-radius:16px; padding:24px; box-shadow:0 24px 64px rgba(16,24,40,.32); }
+.privacy-dialog h3 { font-size:18px; color:#222; margin-bottom:8px; }
+.privacy-dialog p { font-size:13px; color:#666; line-height:1.7; margin-bottom:14px; }
+.privacy-opt { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; border:1px solid #eef0f3; border-radius:10px; background:#fbfcfe; margin-bottom:10px; cursor:pointer; }
+.privacy-opt input { margin-top:3px; accent-color:#1a73e8; }
+.privacy-opt strong { display:block; font-size:13.5px; color:#333; margin-bottom:3px; }
+.privacy-opt span { font-size:12px; color:#888; line-height:1.6; }
+.privacy-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:18px; flex-wrap:wrap; }
+.privacy-later { border:none; background:none; color:#888; font-size:12.5px; cursor:pointer; padding:6px; }
+.privacy-later:hover { color:#1a73e8; }
+.privacy-dialog .btn-secondary { padding:9px 18px; border:none; border-radius:9px; background:linear-gradient(135deg,#1a73e8,#6366f1); color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
 .toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#333c4d; color:#fff; padding:9px 18px; border-radius:8px; font-size:13px; z-index:60; box-shadow:0 6px 20px rgba(16,24,40,.25); }
 
 /* 历史对话：翻旧账区 */
@@ -158,14 +172,26 @@ body.is-resizing { user-select:none; }
 .nav-card .nav-go:hover { filter:brightness(1.08); transform:translateY(-1px); }
 .chat-input textarea { width:100%; resize:none; border:1px solid #e4e7ed; border-radius:8px; padding:10px; font-size:14px; font-family:inherit; outline:none; height:60px;transition:border-color .2s ease, box-shadow .2s ease;  }
 .chat-input textarea:focus { border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.15); }
-.chat-input-row { display:flex; align-items:center; justify-content:space-between; margin-top:8px; }
-.upload-btn { width:34px; height:34px; border:none; border-radius:50%; background:#f0f4ff;color:#1a73e8; font-size:18px; cursor:pointer; line-height:1; user-select:none; transition:all .15s; }
-/* 模型选择已改为后端自动路由，前端的手动切换光荣下岗 (。•́︿•̀。) */
-.upload-btn:hover { background:#1a73e8; color:#fff; transform:scale(1.1); }
-.send-btn { padding:8px 24px; height:34px;background:linear-gradient(180deg,#69b1ff 0%,#5048e5 45%,#722ed1 100%); color:#fff; border:none; border-radius:20px; cursor:pointer; font-size:14px;font-weight:600;box-shadow:0 2px 0 #1557b0,0 4px 12px rgba(26,115,232,.35);transition:all .2s ease; }
-.send-btn:disabled { background:#9dc3f5; cursor:not-allowed; }
-.send-btn:hover:not(:disabled) { transform:translateY(-1px);box-shadow:0 2px 0 #1557b0,0 6px 18px rgba(26,115,232,.5); }
-.send-btn:active:not(:disabled){transform:translateY(1px);}
+.chat-input-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; }
+/* 左下角工具组：定位 / 上传收进同一胶囊，视觉上成组、不再像两个散落的圆点 */
+.input-tools { display:inline-flex; align-items:center; gap:3px; padding:3px; background:#f4f7fb; border:1px solid #e8edf5; border-radius:12px; }
+.upload-btn { width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border:none; border-radius:9px; background:transparent; color:#64748b; font-size:17px; cursor:pointer; line-height:1; user-select:none; transition:background .15s, color .15s, transform .15s; }
+.upload-btn:hover { background:#e6efff; color:#1a73e8; transform:translateY(-1px); }
+.upload-btn:active { transform:translateY(0) scale(.94); }
+.upload-btn:focus-visible, .send-btn:focus-visible { outline:2px solid #1a73e8; outline-offset:2px; }
+/* 发送区：主按钮 + 快捷键提示，风格与全站蓝紫渐变统一 */
+.send-hint { font-size:11px; color:#a0a8b5; white-space:nowrap; }
+.send-hint kbd { font:inherit; background:#f4f7fb; border:1px solid #e8edf5; border-radius:5px; padding:2px 5px; color:#7b8794; }
+.send-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:40px; min-width:104px; padding:0 18px; background:linear-gradient(135deg,#1a73e8,#5b5bd6); color:#fff; border:none; border-radius:11px; cursor:pointer; font-size:14px; font-weight:600; letter-spacing:.3px; box-shadow:0 3px 10px rgba(26,115,232,.28); transition:transform .15s, box-shadow .15s, filter .15s; }
+.send-btn .send-ico { font-size:15px; line-height:1; transition:transform .2s; }
+.send-btn:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 6px 16px rgba(26,115,232,.35); filter:brightness(1.05); }
+.send-btn:hover:not(:disabled) .send-ico { transform:translateX(2px); }
+.send-btn:active:not(:disabled) { transform:translateY(0) scale(.98); box-shadow:0 2px 6px rgba(26,115,232,.3); }
+.send-btn:disabled { background:#b9c9dd; color:#f5f8fc; box-shadow:none; cursor:not-allowed; }
+.send-btn.loading .send-ico { display:none; }
+.send-btn.loading::before { content:''; width:14px; height:14px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:anda-send-spin .7s linear infinite; }
+@keyframes anda-send-spin { to { transform:rotate(360deg); } }
+@media (max-width:768px) { .send-hint { display:none; } .send-btn { min-width:92px; padding:0 14px; } }
 /* 斜杠命令菜单：/ 一按就冒出来 */
 .slash-menu { display:none; position:absolute; bottom:100%; left:20px; width:320px; max-height:240px; overflow-y:auto; background:#fff; border:1px solid #e4e7ed; border-radius:10px; box-shadow:0 8px 24px rgba(16,24,40,.14); padding:6px; z-index:10; }
 .slash-menu.show { display:block; }
@@ -304,6 +330,7 @@ body.is-resizing { user-select:none; }
         <span class="status">● 在线营业中～</span>
         <button type="button" class="settings-btn" id="docs-btn" title="查看文档">📚 文档</button>
         <button type="button" class="settings-btn" id="settings-btn" title="账号设置">⚙ 设置</button>
+        <button type="button" class="settings-btn" id="stats-btn" title="切换到管理控制台" style="display:none">🖥️ 控制台</button>
         <button type="button" class="settings-btn" id="layout-reset" title="恢复默认布局">↺ 布局</button>
       </div>
         <!-- 手机端：这颗按钮呼出右栏抽屉（日程+提醒） -->
@@ -321,11 +348,14 @@ body.is-resizing { user-select:none; }
       <div class="slash-menu" id="slash-menu"></div>
         <!-- 对话区输入发送按钮：最后一公里 -->
       <div class="chat-input-row">
-  <button class="upload-btn" id="loc-btn" title="上报当前位置（问“怎么去XX”前先点我）">📍</button>
-  <button class="upload-btn" id="upload-btn" title="上传文件 / 照片">＋</button>
-  <input type="file" id="file-input" multiple hidden>
-  <button class="send-btn" id="send-btn">发送 ✧</button>
-</div>
+        <div class="input-tools">
+          <button class="upload-btn" id="loc-btn" title="上报当前位置（问“怎么去XX”前先点我）">📍</button>
+          <button class="upload-btn" id="upload-btn" title="上传文件 / 照片">＋</button>
+          <input type="file" id="file-input" multiple hidden>
+        </div>
+        <span class="send-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送</span>
+        <button class="send-btn" id="send-btn"><span class="send-ico">➤</span><span class="send-label">发送</span></button>
+      </div>
        </div>
   </main>
   <!-- 拖拽这条竖线，调整右栏宽度 -->
@@ -517,6 +547,20 @@ body.is-resizing { user-select:none; }
   backdrop.addEventListener('click', window.closeDrawers);
 })();
 </script>
+<!-- 首用数据与改进计划：默认全不勾，仅在用户明确同意后才写入统计记录 -->
+<div class="privacy-mask" id="privacy-mask">
+  <div class="privacy-dialog" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <h3 id="privacy-title">数据与改进计划</h3>
+    <p>以下选项默认全部关闭。只有你勾选并点击「同意并继续」后，安答才会开始记录对应数据；随时可在「设置 → 隐私与数据」中关闭，关闭后立即生效。</p>
+    <label class="privacy-opt"><input type="checkbox" id="privacy-stats"><span><strong>匿名统计</strong><span>对话量、工具调用次数、降级触发次数；不含任何对话内容；自定义模型统一显示为「自定义」。</span></span></label>
+    <label class="privacy-opt"><input type="checkbox" id="privacy-search"><span><strong>搜索反馈共建</strong><span>未命中知识库的提问将被用于扩充知识库（个人知识库命中不采集）。</span></span></label>
+    <label class="privacy-opt"><input type="checkbox" id="privacy-degrade"><span><strong>降级故障上报</strong><span>触发时间、失败模型名（自定义脱敏）、错误类型；不含对话内容。</span></span></label>
+    <div class="privacy-actions">
+      <button type="button" class="privacy-later" id="privacy-later">暂不，稍后在设置中开启</button>
+      <button type="button" class="btn btn-secondary" id="privacy-agree">同意并继续</button>
+    </div>
+  </div>
+</div>
 <script type="module">
 import { createDocDrawer } from '../assets/docs_viewer.js';
 window.__andaOpenDocs = function () {
@@ -549,6 +593,45 @@ const $ = id => document.getElementById(id);
 $('settings-btn').onclick = () => { location.href = './settings.html'; };
 // 文档入口：在当前工作台内打开文档抽屉，不跳转页面
 $('docs-btn').onclick = () => { if (window.__andaOpenDocs) window.__andaOpenDocs(); };
+
+// 管理控制台切换按钮：先用登录时缓存的 is_admin 立即显示，再以服务端校验为准；
+// 这样从控制台点“返回工作台”时按钮一定在，不用等网络请求
+function revealConsoleSwitch() {
+  const btn = $('stats-btn');
+  if (!btn) return;
+  btn.style.display = '';
+  btn.onclick = () => { location.href = './stats.html'; };
+}
+if (localStorage.getItem('is_admin') === '1') revealConsoleSwitch();
+
+// 首用数据与改进计划同意弹窗；同时用服务端结果复核管理员身份
+(async () => {
+  try {
+    const access = await api('/stats/accessible');
+    if (access.ok && access.data.code === 0 && access.data.data) {
+      if (access.data.data.is_admin) revealConsoleSwitch();
+      else $('stats-btn').style.display = 'none';
+    }
+    const res = await api('/privacy/config');
+    if (!res.ok || res.data.code !== 0) return;
+    const cfg = res.data.data || {};
+    if (cfg.configured || cfg.consent_at) return;   // 后端已记录过选择，永不重复弹
+    const mask = $('privacy-mask');
+    mask.classList.add('show');
+    const decide = async (agreed) => {
+      const payload = {
+        mark_decided: true,
+        stats: agreed ? $('privacy-stats').checked : false,
+        search: agreed ? $('privacy-search').checked : false,
+        degrade: agreed ? $('privacy-degrade').checked : false,
+      };
+      await api('/privacy/consent', { method: 'POST', body: JSON.stringify(payload) });
+      mask.classList.remove('show');
+    };
+    $('privacy-agree').onclick = () => decide(true);
+    $('privacy-later').onclick = () => decide(false);
+  } catch {}
+})();
 
 // ===== 左栏上：资源管理器（VS Code 风格，真实数据：GET /upload/ 当前用户自己的文件） =====
 // 上传目录本身是平的，只好按扩展名分到虚拟文件夹装门面（图片/文档/表格/演示/压缩包） (¬‿¬)
@@ -1135,7 +1218,9 @@ async function send() {
     // 禁用发送按钮，防止连发
     // 清空输入框
     // 渲染用户消息：先让用户亮个相
-  const btn = $('send-btn'); btn.disabled = true; input.value='';
+  const btn = $('send-btn'); btn.disabled = true; btn.classList.add('loading');
+  btn.querySelector('.send-label').textContent = '生成中';
+  input.value='';
   sending = true;
     // 渲染用户消息：先让用户亮个相
   appendMessage('user', text);
@@ -1160,7 +1245,12 @@ async function send() {
   } catch (err) {
     console.error('send failed:', err);   // 前端异常至少喊一声，别静悄悄装没事
     appendMessage('ai', '出小差错啦 (＞﹏＜) ' + (err && err.message || '未知错误') + '，按 F12 看看控制台嘛');
-  } finally { sending = false; saveHistory(); btn.disabled = false; input.focus(); loadSchedule(); loadReminders(); }   // 对话里可能刚改了课表/备忘/提醒，右栏立即同步
+  } finally {
+    sending = false; saveHistory();
+    btn.disabled = false; btn.classList.remove('loading');
+    btn.querySelector('.send-label').textContent = '发送';
+    input.focus(); loadSchedule(); loadReminders();   // 对话里可能刚改了课表/备忘/提醒，右栏立即同步
+  }
 }
 $('send-btn').onclick = send;
 // ===== 输入区左下角：上传文件 —— 逻辑链：选择→校验→上传→进度→结果→失败可重试 =====
@@ -1221,6 +1311,7 @@ function uploadFile(file) {
         if (xhr.status === 401) {
           fail((res.detail || res.message || '登录已过期') + '，马上送你回登录页');
           localStorage.removeItem('token');
+          localStorage.removeItem('is_admin');
           return setTimeout(() => location.href = '../index.html', 1000);
         }
         bubble.className = 'bubble err';

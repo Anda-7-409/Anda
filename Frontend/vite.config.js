@@ -17,6 +17,8 @@ export default defineConfig({
       '/nav':'http://localhost:8000',
       '/settings':'http://localhost:8000',
       '/docs':'http://localhost:8000',
+      '/privacy':'http://localhost:8000',
+      '/stats':'http://localhost:8000',
     },
   },
 });
