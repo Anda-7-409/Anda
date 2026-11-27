@@ -36,6 +36,32 @@ def sanitize_ocr_output(text: str) -> str:
     return value.strip()
 
 
+def markdown_table_to_html(text: str) -> str:
+    """把 Markdown 表格转成 HTML，兼容 OCR 模型更像 Markdown 的输出习惯。"""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    table_lines = [line for line in lines if line.count("|") >= 2]
+    if not table_lines:
+        return text or ""
+
+    rows = []
+    for line in table_lines:
+        stripped = line[1:] if line.startswith("|") else line
+        stripped = stripped[:-1] if stripped.endswith("|") else stripped
+        cells = [cell.strip() for cell in stripped.split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", cell or "") for cell in cells):
+            continue
+        rows.append(cells)
+    if not rows:
+        return text or ""
+
+    out = ["<table>"]
+    for index, cells in enumerate(rows):
+        tag = "th" if index == 0 else "td"
+        out.append("<tr>" + "".join(f"<{tag}>{cell}</{tag}>" for cell in cells) + "</tr>")
+    out.append("</table>")
+    return "\n".join(out)
+
+
 def count_cells(row_html: str) -> int:
     return len(_TD.findall(row_html or ""))
 
@@ -171,10 +197,12 @@ def evaluate_schedule_json(text: str) -> dict:
 
 
 def evaluate_output(text: str) -> dict:
-    """根据输出形态自动选择 HTML 或 JSON 评估器。"""
+    """根据输出形态自动选择 HTML、Markdown 表格或 JSON 评估器。"""
     value = (text or "").strip()
     if "<table" in value.lower():
         return evaluate_table(value)
+    if "|" in value and "---" in value:
+        return evaluate_table(markdown_table_to_html(value))
     if value.startswith("{") or "```" in value:
         return evaluate_schedule_json(value)
-    return {"ok": False, "reason": "输出既不是 HTML 表格也不是 JSON", "normalized": value}
+    return {"ok": False, "reason": "输出既不是表格也不是 JSON", "normalized": value}

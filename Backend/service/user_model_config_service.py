@@ -104,8 +104,8 @@ def get_view(db: Session, user_id: int) -> dict:
         "models": models,
         "api_keys": api_keys,
         "abilities": abilities,
-        "quality_weight": base_view["data"].get("quality_weight", 0.7),
-        "speed_weight": base_view["data"].get("speed_weight", 0.3),
+        "quality_weight": base_view["data"].get("quality_weight", 0.87),
+        "speed_weight": base_view["data"].get("speed_weight", 0.13),
         "probe": {
             "checked_at": cfg.get("probed_at").isoformat() if cfg.get("probed_at") else None,
             "results": cfg.get("probe_state") or {},

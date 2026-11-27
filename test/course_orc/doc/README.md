@@ -13,7 +13,15 @@
 | `02_测试用例与结果.md` | 用例分类、优化前后对比与关键结果。 |
 | `03_架构优化说明.md` | 从 `image_understand` 抽取 `course_ocr` 的原因与效果。 |
 | `04_提示词优化方案.md` | OCR/VLM 提示词的优化点。 |
-| `05_最终结论.md` | 最终结论、已知边界与建议。 |
+| `05_最终结论.md` | 确定性测试的最终结论、已知边界与建议。 |
+| `06_真实模型测试结果.md` | DeepSeek-OCR 与 PaddleOCR-VL-1.5 真实调用结果。 |
+| `generate_sample.py` | 生成固定课表样图与标准答案。 |
+| `sample_course_table.png` | 真实模型测试用课表样图。 |
+| `sample_course_table_expected.json` | 样图标准答案。 |
+| `run_live_test.py` | SiliconFlow 真实模型调用脚本。 |
+| `rescore_live.py` | 基于原始输出重新评分脚本。 |
+| `live_results.json` | 真实模型结构化评分结果。 |
+| `live_raw_outputs.json` | 真实模型原始文本输出（不含密钥）。 |
 
 ## 复现命令
 
@@ -22,6 +30,18 @@
 ```
 
 退出码 `0` 表示全部通过。
+
+真实模型复测命令（会调用 SiliconFlow API）：
+
+```powershell
+./.venv/Scripts/python.exe test/course_orc/doc/run_live_test.py
+```
+
+仅重新评分、不调用 API：
+
+```powershell
+./.venv/Scripts/python.exe test/course_orc/doc/rescore_live.py
+```
 
 ## 测试说明
 

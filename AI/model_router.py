@@ -31,8 +31,10 @@ def _user_context() -> dict:
 
 
 # 综合权重系数：最终得分 = QUALITY_W * 质量分 + SPEED_W * 等待评分
-QUALITY_W = 0.7
-SPEED_W = 0.3
+# 分比由 test/model_ability_weight/test_weight_ratio.py 回放实测数据确定：
+# 0.90 起低成功率模型会成为 chat 首选，安全区间 0.85~0.89，取中点 0.87。
+QUALITY_W = 0.87
+SPEED_W = 0.13
 _DEFAULT_CALLING_TIME = 8
 _CALLING_TIMES = {}
 

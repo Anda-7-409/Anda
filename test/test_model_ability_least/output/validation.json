@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-11-27 11:58:11",
+  "source": "test/results/raw.csv",
+  "note": "自适应回放使用留一模型校准题库；真值为全部轮次实测期望正确率 Q。",
+  "adaptive": [
+    {
+      "k": 4,
+      "requests": 4,
+      "mae": 0.1142,
+      "rmse": 0.1471,
+      "p90": 0.2333,
+      "n": 75
+    },
+    {
+      "k": 6,
+      "requests": 6,
+      "mae": 0.1051,
+      "rmse": 0.1224,
+      "p90": 0.1926,
+      "n": 75
+    },
+    {
+      "k": 8,
+      "requests": 8,
+      "mae": 0.0845,
+      "rmse": 0.1018,
+      "p90": 0.1667,
+      "n": 75
+    },
+    {
+      "k": 10,
+      "requests": 10,
+      "mae": 0.0635,
+      "rmse": 0.0796,
+      "p90": 0.1389,
+      "n": 75
+    }
+  ],
+  "cached": {
+    "samples": 25,
+    "mae": 0.0405,
+    "rmse": 0.0526
+  },
+  "full_test_cost": {
+    "requests_per_ability": {
+      "chat": 20,
+      "tool_use": 30,
+      "code": 20,
+      "reasoning": 20
+    },
+    "rounds": 3,
+    "total_requests": 270
+  }
+}

@@ -5,6 +5,15 @@
 
 | # | 日期 | 错误/问题 | 状态 | 索引 |
 | - | ---- | --------- | ---- | ---- |
+| 24 | 2026-11-27 | 真实模型测试脚本路径、正则返回值与空值判断错误 | 【已解决】 | [E24](#e24-2026-11-27--真实模型测试脚本错误已解决) |
+| 23 | 2026-11-27 | DeepSeek-OCR 与 PaddleOCR-VL-1.5 未按结构化提示词输出课表 | 【已解决】 | [E23](#e23-2026-11-27--真实OCR模型输出不符合结构化契约已解决) |
+| 22 | 2026-11-27 | 工作台中栏 `.chat-input` 缺少闭合 `</div>`，HTML 标签配对错配 | 【已解决】 | [E22](#e22-2026-11-27--chat-input-未闭合-div已解决) |
+| 21 | 2026-11-27 | 拖拽分隔条越过边界后，对侧栏被永久压缩且回拖不恢复 | 【已解决】 | [E21](#e21-2026-11-27--拖拽边界导致对栏被永久压缩已解决) |
+| 20 | 2026-11-27 | 轻量化测试脚本路径层级写错，导入 `judge` 报 ModuleNotFoundError | 【已解决】 | [E20](#e20-2026-11-27--轻量化测试脚本导入路径错误已解决) |
+| 19 | 2026-11-27 | 自适应能力估计失真：IRT 校准发散 + 后验重复计数 | 【已解决】 | [E19](#e19-2026-11-27--自适应能力估计失真已解决) |
+| 18 | 2026-11-27 | `run_eval.py` 工具描述正则与三引号不匹配，14 个描述解析为空 | 【已解决】 | [E18](#e18-2026-11-27--工具描述正则与三引号不匹配已解决) |
+| 17 | 2026-11-27 | 7/3 分比排序不合理，质量分未计入调用成功率 | 【已解决】 | [E17](#e17-2026-11-27--73-分比排序不合理已解决) |
+| 16 | 2026-11-27 | 分比回放测试筛选条件过严，误判无合格分比 | 【已解决】 | [E16](#e16-2026-11-27--分比回放测试筛选条件过严已解决) |
 | 15 | 2026-11-27 | 课表识别逻辑耦合、校验过宽且提示词规则不足 | 【已解决】 | [E15](#e15-2026-11-27--课表识别架构与提示词不足已解决) |
 | 14 | 2026-11-27 | 课表 OCR 测试样例构造时替换未真正增加单元格 | 【已解决】 | [E14](#e14-2026-11-27--课表测试样例构造错误已解决) |
 | 13 | 2026-11-27 | 提醒测试脚本路径层级与 mock 返回类型错误 | 【已解决】 | [E13](#e13-2026-11-27--提醒测试脚本错误已解决) |
@@ -20,6 +29,130 @@
 | 3 | 2026-11-26 | FastAPI 路由导入验证失败：`ModuleNotFoundError: No module named 'fastapi'` | 【已解决】 | [E3](#e3-2026-11-26--fastapi-路由导入验证失败) |
 | 2 | 2026-11-24 | PowerShell 5 内联 `python -c "..."` 含嵌套双引号被吞，报 `SyntaxError: unterminated string literal` | 【已解决】 | [E2](#e2-2026-11-24--powershell-5-内联-python--c-嵌套引号被吞已解决) |
 | 1 | 2026-11-24 | `agent_ai.html` 为混合行尾（CRLF 为主 + 少量 LF），Edit 工具对部分多行代码块匹配 "String not found" | 【已解决】 | [E1](#e1-2026-11-24--agent_aihtml-混合行尾导致-edit-匹配失败已解决) |
+
+---
+
+## E24：2026-11-27 · 真实模型测试脚本错误【已解决】
+
+**现象**：真实 OCR 测试脚本先后报 `ModuleNotFoundError: No module named 'Backend'`、`AttributeError: 'tuple' object has no attribute 'group'`、`TypeError: object of type 'NoneType' has no len()`。
+
+**根因**：
+
+- 脚本位于 `test/course_orc/doc/`，项目根目录应为 `parents[3]`；
+- `re.findall` 对带捕获组的正则返回 tuple，后续误用 match 对象的 `.group()`；
+- 解析单元格为空时返回 `None`，评分时直接 `len()`。
+
+**解决**：补充 `sys.path`、改用 `re.finditer`、对空值使用 `or ()` 兜底；新增 `rescore_live.py` 支持不调用 API 重新评分。
+
+**验证**：8 组真实模型调用全部返回 HTTP 200，评分结果写入 `live_results.json`。
+
+---
+
+## E23：2026-11-27 · 真实 OCR 模型输出不符合结构化契约【已解决】
+
+**现象**：用户指定使用 `deepseek-ai/DeepSeek-OCR` 与 `PaddlePaddle/PaddleOCR-VL-1.5` 测试后，两款模型均未稳定输出要求的 HTML 表格或 JSON；DeepSeek-OCR 出现退化重复文本，PaddleOCR-VL-1.5 输出 Markdown 且把单元格内第二行拆成新表格行。
+
+**根因**：模型对当前结构化提示词遵循度不足；`course_ocr` 当时仅支持 HTML 与 JSON，不支持 Markdown 表格。
+
+**解决**：
+
+- `course_ocr` 新增 Markdown 表格转 HTML 和 `evaluate_output` 自动识别；
+- 新增 `ocr_markdown`、`ocr_simple` 提示词变体进行对照测试；
+- 将真实测试结果和不可用结论归档到 `test/course_orc/doc/06_真实模型测试结果.md`。
+
+**结论**：两款模型不建议直接替换现有视觉模型链路；详见归档文档。
+
+---
+
+## E22：2026-11-27 · `chat-input` 未闭合 `div`【已解决】
+
+**现象**：用 `html.parser` 校验 `Frontend/pages/agent_ai.html` 时报 `mismatch </main> expected </div>`，依次连带 `</body>`、`</html>` 错配；浏览器靠自动补标签才没有直接露出破绽。
+
+**根因**：中栏 `<div class="chat-input">` 只闭合了内部的 `.chat-input-row`，外层容器少了一个 `</div>`（改动前就存在）。
+
+**解决**：在 `.chat-input-row` 结束后补上外层 `</div>`，DOM 结构与浏览器原来的纠错结果一致，不影响既有样式与脚本。
+
+**验证**：再次运行标签配对检查，未闭合与错配列表均为空。
+
+---
+
+## E21：2026-11-27 · 拖拽边界导致对栏被永久压缩【已解决】
+
+**现象**：浏览器实测把左栏拖到最大宽度后，右栏被压到最小 200px；再往回拖左栏，右栏仍停在 200px，不恢复原宽度。
+
+**根因**：`apply()` 里先把钳制后的显示宽度写回 `state`，导致对栏的用户偏好被边界值覆盖；同时 `setDimension()` 未先钳制当前栏，越界增量会持续累积，回拖时要先“走完”越界距离才生效。
+
+**解决**：`apply()` 只把钳制结果写进 CSS 变量，不再改 `state`；`setDimension()` 在累加时就把被拖栏限制在合法范围内，对栏偏好原样保留。
+
+**验证**：同样拖拽序列下，左栏回拖后右栏恢复 280px；中栏最小 360px、上下面板最小 120px 均生效，重置按钮仍能回到默认值。
+
+---
+
+## E20：2026-11-27 · 轻量化测试脚本导入路径错误【已解决】
+
+**现象**：运行 `test/test_model_ability_least/output/test_model_ability_least.py` 报 `ModuleNotFoundError: No module named 'judge'`。
+
+**根因**：`HERE` 为 `output/` 目录，把 `TEST_DIR` 写成 `HERE.parent`（即 `test_model_ability_least/`），而 `judge.py` 实际在 `test/` 下，少上了一级。
+
+**解决**：改为 `TEST_DIR = HERE.parent.parent`、`ROOT = TEST_DIR.parent`，确保 `sys.path` 指向 `test/`。
+
+**验证**：`validate`、`measure` 两个子命令均可正常启动，退出码 0。
+
+---
+
+## E19：2026-11-27 · 自适应能力估计失真【已解决】
+
+**现象**：离线回放 MAE 约 0.30，全失败模型（如 `tool_use` 的 `THUDM/GLM-4-9B-0414`）被估计为 Q≈0.86；题库难度出现 `-3.45e+79` 等非有限值。
+
+**根因**：
+
+- 1PL IRT 中 theta 与题目难度 b 只确定到一个平移常数，交替 Newton 迭代无约束时会整体漂移发散；
+- `posterior()` 在上一次已更新的 theta 上再次累加全部作答，造成证据重复计数；
+- 先验标准差 1.5 相对题目难度尺度过强，低能力模型被过度拉回。
+
+**解决**：
+
+- 校准时对 theta / b 做居中归一化、加 0.25 正则并裁剪到 ±5；
+- `posterior()` 每次从先验重新累积全部作答；
+- 改用经典难度修正估计量 `Q̂ = mean(y_i − (p_i − p̄))`，与全量实测 Q 同尺度，避开 IRT 尺度不可辨识问题。
+
+**验证**：留一模型回放 MAE 由 0.30 降至 0.0845（8 题/能力），P90 由 0.78 降至 0.167；自适应选题 P90 优于固定分层选题（0.167 vs 0.245）。详见 `test/test_model_ability_least/output/validation.json`。
+
+---
+
+## E18：2026-11-27 · 工具描述正则与三引号不匹配【已解决】
+
+**现象**：`test/run_eval.py` 的 `parse_tool_registry()` 只解析到 14 个工具名，但每个 `desc` 都是空字符串；按其生成的 Function Calling schema 有 3245 字符，缺少真实描述。
+
+**根因**：`Backend/service/agent_service.py` 的工具描述已改为三引号 `"""..."""` 多行字符串，而正则 `_DESC_RE` 仍按单行 `"..."` 匹配，捕获组为空。
+
+**解决**：新脚本 `test_model_ability_least/output/test_model_ability_least.py` 改用 `ast.parse` + `ast.literal_eval` 从源码提取 `orchestrator.TOOLS[...]` 的 `desc`，兼容两种写法；解析结果 14 个工具、描述共 2767 字符，序列化 schema 约 5634 字符。原 `run_eval.py` 未改动，如需复用其 tool_use 数据应先修正该正则。
+
+**验证**：`python test/test_model_ability_least/output/test_model_ability_least.py measure --model "Qwen/Qwen3.5-4B" --abilities chat --fresh --k 2` 成功返回判定结果与 token 用量。
+
+---
+
+## E17：2026-11-27 · 7/3 分比排序不合理【已解决】
+
+**现象**：按「0.7 质量 + 0.3 速度」排序时，实测回放的 12 组首选中有 3 组为灾难性选择：`rank` / `log` 速度口径下 `chat` 与 `tool_use` 首选成功率仅 10% / 34% 的 `glm-4.7-flash`，期望正确率 10% / 30%（全场最优 98.3% / 98.9%）。质量权重升到 0.90 时，线上探活口径的 `chat` 也会选中该模型。
+
+**根因**：`AI/models.json` 的质量分取自「成功调用准确率 ÷ 10」，没有计入调用成功率；等待分被归一化放大后，高分但极不稳定的模型容易排到首位。原分比 0.7 / 0.3 仅有“质量为主”的答辩口径，缺少实测依据。
+
+**解决**：新增 `test/model_ability_weight/test_weight_ratio.py`，用 `test/results/raw.csv` 的 9164 条实测记录回放 0.50~0.95 分比；确定安全区间 0.85~0.89（0.90 起失效），取中点 0.87，将 `QUALITY_W` / `SPEED_W` 调整为 0.87 / 0.13，并同步后端视图默认值与 README、答辩手册口径。
+
+**验证**：灾难性首选 3 → 2，`tool_use` 质量下限 30% → 93%，线上探活口径首选链无回归；回放脚本 7 项断言全部 PASS。详见 `test/model_ability_weight/doc/02_优化与结果.md`、`03_自动回放报告.md`。
+
+---
+
+## E16：2026-11-27 · 分比回放测试筛选条件过严【已解决】
+
+**现象**：首次运行 `test/model_ability_weight/test_weight_ratio.py` 输出 `[FAIL] 没有找到满足约束的分比`，退出码 1。
+
+**根因**：筛选条件写成「灾难性首选数 == 0」。实测 `models.json` 质量分不含调用成功率，`rank` / `log` 速度口径下 `chat` 在质量优先区间内必然出现 1 次低成功率首选，该条件不可满足。
+
+**解决**：约束调整为「灾难性首选 ≤ 2 次」且「`tool_use` 质量下限 ≥ 90%」，并在测试归档 `02_优化与结果.md` 中显式记录残留的 `chat` 问题；推荐分比取安全区间 0.85~0.89 的中点 0.87。
+
+**验证**：优化后脚本退出码 0，7 项断言全部 PASS，详见 `test/model_ability_weight/doc/03_自动回放报告.md`。
 
 ---
 

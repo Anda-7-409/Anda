@@ -1,0 +1,257 @@
+[
+  {
+    "model": "deepseek-ai/DeepSeek-OCR",
+    "prompt": "ocr_transcribe",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 16.11,
+    "usage": {
+      "prompt_tokens": 944,
+      "completion_tokens": 4096,
+      "total_tokens": 5040
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  },
+  {
+    "model": "deepseek-ai/DeepSeek-OCR",
+    "prompt": "ocr_markdown",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 1.38,
+    "usage": {
+      "prompt_tokens": 744,
+      "completion_tokens": 0,
+      "total_tokens": 744
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  },
+  {
+    "model": "deepseek-ai/DeepSeek-OCR",
+    "prompt": "ocr_simple",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 6.02,
+    "usage": {
+      "prompt_tokens": 620,
+      "completion_tokens": 191,
+      "total_tokens": 811
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  },
+  {
+    "model": "deepseek-ai/DeepSeek-OCR",
+    "prompt": "vlm_schedule",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 1.25,
+    "usage": {
+      "prompt_tokens": 907,
+      "completion_tokens": 0,
+      "total_tokens": 907
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  },
+  {
+    "model": "PaddlePaddle/PaddleOCR-VL-1.5",
+    "prompt": "ocr_transcribe",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 164.89,
+    "usage": {
+      "prompt_tokens": 1675,
+      "completion_tokens": 4096,
+      "total_tokens": 5771
+    },
+    "evaluation_ok": true,
+    "evaluation_reason": "",
+    "expected_cells": 28,
+    "cell_exact": 5,
+    "course_exact": 2,
+    "room_exact": 0,
+    "empty_exact": 5,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ('高等数学',)",
+      "1,2/星期二: 期望空，实际 ('大学英语',)",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ('教北202',)",
+      "1,2/星期四: 期望空，实际 ('体育',)",
+      "1,2/星期五: 期望空，实际 ('操场',)",
+      "1,2/星期六: 期望空，实际 ('形势政策',)",
+      "1,2/星期日: 期望空，实际 ('教南108',)",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ('线性代数',)",
+      "5,6/星期二: 期望空，实际 ('Python',)",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ('程序设计',)",
+      "5,6/星期四: 期望空，实际 ('物理',)",
+      "5,6/星期五: 期望空，实际 ('物理',)",
+      "5,6/星期六: 期望空，实际 ('物理',)",
+      "5,6/星期日: 期望空，实际 ('物理',)",
+      "7,8/星期一: 期望空，实际 ('线性代数',)",
+      "7,8/星期二: 期望空，实际 ('Python',)",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ('程序设计',)",
+      "7,8/星期四: 期望空，实际 ('物理',)",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ('物理',)",
+      "7,8/星期六: 期望空，实际 ('物理',)",
+      "7,8/星期日: 期望空，实际 ('物理',)"
+    ],
+    "cell_accuracy": 0.1786
+  },
+  {
+    "model": "PaddlePaddle/PaddleOCR-VL-1.5",
+    "prompt": "ocr_markdown",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 134.56,
+    "usage": {
+      "prompt_tokens": 1458,
+      "completion_tokens": 4096,
+      "total_tokens": 5554
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  },
+  {
+    "model": "PaddlePaddle/PaddleOCR-VL-1.5",
+    "prompt": "ocr_simple",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 143.12,
+    "usage": {
+      "prompt_tokens": 1323,
+      "completion_tokens": 107,
+      "total_tokens": 1430
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  },
+  {
+    "model": "PaddlePaddle/PaddleOCR-VL-1.5",
+    "prompt": "vlm_schedule",
+    "http_ok": true,
+    "http_status": 200,
+    "elapsed": 147.17,
+    "usage": {
+      "prompt_tokens": 1637,
+      "completion_tokens": 4096,
+      "total_tokens": 5733
+    },
+    "evaluation_ok": false,
+    "evaluation_reason": "输出既不是表格也不是 JSON",
+    "expected_cells": 28,
+    "cell_exact": 20,
+    "course_exact": 0,
+    "room_exact": 0,
+    "empty_exact": 20,
+    "mismatches": [
+      "1,2/星期一: 期望 ('高等数学', '教南101')，实际 ()",
+      "1,2/星期三: 期望 ('大学英语', '教北202')，实际 ()",
+      "3,4/星期二: 期望 ('计算机组成原理', '实验楼A305')，实际 ()",
+      "3,4/星期四: 期望 ('体育', '操场')，实际 ()",
+      "5,6/星期一: 期望 ('线性代数', '教南205')，实际 ()",
+      "5,6/星期三: 期望 ('Python程序设计', '信息楼301')，实际 ()",
+      "7,8/星期三: 期望 ('数据库原理', '信息楼302')，实际 ()",
+      "7,8/星期五: 期望 ('形势政策', '教南108')，实际 ()"
+    ],
+    "cell_accuracy": 0.7143
+  }
+]

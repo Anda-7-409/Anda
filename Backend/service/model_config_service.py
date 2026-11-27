@@ -80,8 +80,8 @@ def get_view() -> dict:
         "models": models,
         "api_keys": api_keys,
         "abilities": abilities,
-        "quality_weight": 0.7,
-        "speed_weight": 0.3,
+        "quality_weight": 0.87,
+        "speed_weight": 0.13,
     }}
 
 
