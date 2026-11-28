@@ -157,11 +157,12 @@ orchestrator.TOOLS["code_gen"] = {
 orchestrator.TOOLS["nav"] = {
     "desc": """功能：校园或城市内导航与路线规划，返回距离、耗时、路线要点和打开地图的链接。
 调用：用户问“怎么去逸夫楼”“从宿舍到图书馆怎么走”“这里离食堂多远”时使用。
-输入 task：写清起点和终点；起点缺失时可用默认位置或用户当前位置。
-输出：路线摘要与高德导航链接；失败时返回原因。
+输入 task：写清终点；支持“从A到B”显式起点，起点缺失时用已上报的实时位置或学校默认位置。
+输出：路线摘要与高德导航链接；支持步行/骑行/公交/驾车，用户说“骑车/公交/开车”时按对应方式规划。
 排除：校园制度/办事查询用 knowledge；实时新闻用 web_search；课表/提醒查询用对应工具。""",
     "keywords": ("怎么去", "怎么走", "怎么过去", "过去怎么", "导航", "路线", "带我去",
-                 "如何去", "咋去", "咋走", "规划路线", "多远", "几公里"),
+                 "如何去", "咋去", "咋走", "规划路线", "多远", "几公里",
+                 "骑行", "骑车", "公交", "地铁", "开车", "驾车"),
     "exclude": ("课表", "提醒", "备忘", "笔记", "搜索", "搜一下", "解析", "图片", "删除", "取消"),
     "fn": nav_service.nav_tool,
 }
@@ -313,6 +314,7 @@ def chat_stream(db: Session, user: User, utterance: str, refs=None, chat_id=None
                         json.dumps(t.get("result"), ensure_ascii=False), tool=t.get("tool_name", ""))
             elif ev["type"] == "done":
                 provider = ev.get("provider") or provider
+                answer = ev.get("answer") or answer   # 工具直答兜底时以 done 事件里的最终回答为准
             elif ev["type"] == "content":
                 answer += ev["delta"]
             elif ev["type"] == "reasoning":

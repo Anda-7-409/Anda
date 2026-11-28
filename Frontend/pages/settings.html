@@ -217,6 +217,8 @@
                 <div class="profile-row"><span>搜索反馈共建<br><small style="color:#999">未命中知识库的提问用于扩充知识库；个人知识库命中不采集</small></span><input type="checkbox" id="privacy-search" style="accent-color:#1a73e8;width:16px;height:16px"></div>
                 <div class="profile-row"><span>降级故障上报<br><small style="color:#999">触发时间、失败模型名（自定义脱敏）、错误类型</small></span><input type="checkbox" id="privacy-degrade" style="accent-color:#1a73e8;width:16px;height:16px"></div>
                 <div class="profile-row"><span>答题引导模式<br><small style="color:#999">默认开启；遇到题目或求答案时先给思路和部分过程，你明确确认后才给完整答案</small></span><input type="checkbox" id="privacy-guidance" checked style="accent-color:#1a73e8;width:16px;height:16px"></div>
+                <div class="profile-row"><span>模型成本敏感度<br><small style="color:#999">默认 0，不改变现有排序；数值越高越倾向选择便宜模型</small></span><span style="display:flex;align-items:center;gap:10px"><input type="range" id="cost-sensitivity-range" min="0" max="10" step="1" value="0" style="width:180px"><strong id="cost-sensitivity-value" style="min-width:18px;text-align:center">0</strong></span></div>
+                <div class="profile-row"><span>成本容忍度问卷<br><small style="color:#999">用 1~10 分告诉安答你对模型成本的忍受程度，10 表示最在意省钱</small></span><button type="button" class="btn btn-ghost btn-small" id="cost-survey-open">填写问卷</button></div>
                 <div id="privacy-msg" style="font-size:12px;color:#43a047;min-height:18px;margin-top:8px"></div>
             </div>
         </details>
@@ -227,7 +229,7 @@
                 <span class="section-hint">点击展开/收起</span>
             </summary>
             <div class="collapsible-body">
-                <p>可禁用内置模型、填写自己的 API Key、添加 OpenAI 兼容的自定义模型，并调整每个模型的能力权重。所有配置<strong>仅对当前账号生效</strong>，保存在服务端用户配置中；API Key 不会在页面回显。首次保存配置时会自动检测一次模型可用性，之后只在你点击“模型可用性检测”时重新检测。</p>
+                <p>可禁用内置模型、填写自己的 API Key、添加 OpenAI 兼容的自定义模型，并调整每个模型的能力权重。成本权重仅作为价格标记，数值越高代表越贵，系统内置模型默认均为 0，不参与模型排序。所有配置<strong>仅对当前账号生效</strong>，保存在服务端用户配置中；API Key 不会在页面回显。首次保存配置时会自动检测一次模型可用性，之后只在你点击“模型可用性检测”时重新检测。</p>
                 <div id="model-msg"></div>
 
                 <h3>个人 API Key 配置（仅本账号生效）</h3>
@@ -425,7 +427,8 @@
             <input type="text" class="full" id="custom-endpoint" placeholder="https://api.example.com/v1/chat/completions" required>
             <input type="text" id="custom-key-env" placeholder="Key 环境变量名，留空自动生成；填 - 表示无需 Key">
             <input type="password" id="custom-key" placeholder="该模型的 API Key（可选，仅本账号保存）">
-            <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,vision:5" required>
+            <input type="text" class="full" id="custom-abilities" placeholder="能力权重，如 chat:8,tool_use:7,cost:0" required>
+            <input type="number" class="full" id="custom-price" placeholder="价格（元），用于成本罚分，默认 0" min="0" step="0.01" value="0">
             <a href="javascript:;" class="ability-test-link full" id="ability-test-link">不知道/不清楚能力水平？点击测试</a>
             <div class="full dialog-tip">添加到列表后仍需点击“保存模型配置”才会持久化。</div>
             <div class="full dialog-actions">
@@ -433,6 +436,24 @@
                 <button type="submit" class="btn btn-secondary btn-small">添加到列表</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="cost-survey-dialog" aria-labelledby="cost-survey-title">
+        <div class="dialog-head">
+            <h3 id="cost-survey-title">模型成本容忍度问卷</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <p class="dialog-tip">请选择你对模型使用成本的容忍程度：1 表示完全不在意成本，10 表示非常希望优先选择便宜模型。保存后会同步到上方敏感度滑块。</p>
+            <label for="cost-survey-range" style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#444">
+                <span>成本敏感度</span><strong id="cost-survey-value" style="font-size:18px;color:#1a73e8">5</strong>
+            </label>
+            <input type="range" id="cost-survey-range" min="1" max="10" step="1" value="5" style="width:100%;margin-top:10px">
+            <div class="dialog-actions" style="margin-top:18px">
+                <button type="button" class="btn btn-ghost btn-small" data-close-dialog>取消</button>
+                <button type="button" class="btn btn-secondary btn-small" id="cost-survey-save">保存问卷</button>
+            </div>
+        </div>
     </dialog>
 
     <dialog class="form-dialog" id="ability-test-dialog" aria-labelledby="ability-test-title">
@@ -769,6 +790,7 @@
             }[ch]));
         }
 
+        const ABILITY_LABELS = { cost: '成本（越高越贵）' };
         let modelConfig = { models: [], api_keys: [], abilities: [] };
         const pendingEnvValues = {};
 
@@ -828,8 +850,8 @@
                 const probeClass = probe ? (probe.ok ? 'probe-ok' : 'probe-fail') : 'probe-none';
                 const probeTitle = probe && probe.error ? escapeHtml(probe.error) : '';
                 const weightHtml = modelConfig.abilities.map(ability => `
-                    <div class="weight-item">
-                        <span>${escapeHtml(ability)}</span>
+                    <div class="weight-item" title="${ability === 'cost' ? '价格标记：数值越高代表越贵，不参与模型排序' : escapeHtml(ability)}">
+                        <span>${escapeHtml(ABILITY_LABELS[ability] || ability)}</span>
                         <input type="number" min="0" max="100" step="0.1"
                                data-weight-model="${modelId}"
                                data-ability="${escapeHtml(ability)}"
@@ -1042,6 +1064,9 @@
                     ? '' : (envKeyRaw || generateEnvKey(modelId));
                 const apiKey = $('custom-key').value.trim();
                 const weights = parseAbilityWeights($('custom-abilities').value);
+                const priceRaw = $('custom-price').value.trim();
+                const price = priceRaw ? Number(priceRaw) : 0;
+                if (!Number.isFinite(price) || price < 0) throw new Error('价格需为非负数字');
 
                 if (!modelId || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(modelId)) throw new Error('模型 ID 不合法');
                 if (findModel(modelId)) throw new Error('模型 ID 已存在');
@@ -1056,6 +1081,7 @@
                     api_key_env: envKey,
                     model_name: modelName,
                     timeout: 90,
+                    price: price,
                     ability_weights: weights,
                     enabled: true,
                     custom: true,
@@ -1802,8 +1828,50 @@
                 $(id).addEventListener('change', e => savePrivacy(field, e.target.checked));
             });
 
+        function setCostSensitivityUI(value) {
+            const n = Math.max(0, Math.min(10, Number(value || 0)));
+            $('cost-sensitivity-range').value = n;
+            $('cost-sensitivity-value').textContent = n;
+        }
+
+        async function loadCostSensitivity() {
+            const res = await api('/settings/cost-sensitivity');
+            if (handleAuthFailure(res.status)) return;
+            if (!res.ok || res.data.code !== 0) return;
+            setCostSensitivityUI(res.data.data?.cost_sensitivity ?? 0);
+        }
+
+        async function saveCostSensitivity(value) {
+            const n = Math.max(0, Math.min(10, Number(value || 0)));
+            const res = await api('/settings/cost-sensitivity', {
+                method: 'POST', body: JSON.stringify({ sensitivity: n })
+            });
+            const tip = $('privacy-msg');
+            const ok = res.ok && res.data.code === 0;
+            tip.style.color = ok ? '#43a047' : '#e5484d';
+            tip.textContent = ok ? '成本敏感度已保存' : (res.data.message || '保存失败，请重试');
+            setCostSensitivityUI(ok ? n : $('cost-sensitivity-range').value);
+            setTimeout(() => { tip.textContent = ''; }, 3000);
+        }
+
+        $('cost-sensitivity-range')?.addEventListener('change', e => saveCostSensitivity(e.target.value));
+        $('cost-survey-open')?.addEventListener('click', () => {
+            const current = Number($('cost-sensitivity-range').value || 0);
+            $('cost-survey-range').value = current > 0 ? current : 5;
+            $('cost-survey-value').textContent = $('cost-survey-range').value;
+            openDialog('cost-survey-dialog');
+        });
+        $('cost-survey-range')?.addEventListener('input', e => {
+            $('cost-survey-value').textContent = e.target.value;
+        });
+        $('cost-survey-save')?.addEventListener('click', async () => {
+            await saveCostSensitivity($('cost-survey-range').value);
+            closeDialog('cost-survey-dialog');
+        });
+
         loadProfile();
         loadPrivacy();
+        loadCostSensitivity();
         loadModelConfig();
         loadKnowledge();
         loadTools();

@@ -159,13 +159,101 @@ def _exec(call: dict, utterance: str, user_id: int, refs) -> dict:
     return {"tool_name": name, "status": "ok" if ok else "fail", "result": result}
 
 def _normalize(ctx):
-    # 记忆窗口里的 role 是 "user"/"ai"，OpenAI 兼容接口只认 assistant——不转的话接口直接闹脾气 (。•́︿•̀。)
-    return [{"role": "assistant" if m.get("role") == "ai" else m.get("role", "user"),
-             "content": m.get("content", "")} for m in (ctx or [])]
+    # 历史只保留「用户问题 → 工具结果 → 最终回答」：reasoning 片段一律不取，未知角色直接丢弃。
+    # 工具消息转成普通 user 文本（带工具名），避免 OpenAI 兼容接口对裸 tool role 的 tool_call_id 要求。
+    out = []
+    for m in ctx or []:
+        role = m.get("role")
+        content = str(m.get("content") or "").strip()
+        if not content:
+            continue
+        if role == "tool":
+            name = str(m.get("tool") or "tool")
+            out.append({"role": "user", "content": f"[工具调用 {name}] {content[:2000]}"})
+        elif role == "ai":
+            out.append({"role": "assistant", "content": content})
+        elif role == "user":
+            out.append({"role": "user", "content": content})
+    return out
 
-def _system_prompt() -> str:
+
+_FACT_QUERY_MARKERS = (
+    "请假", "销假", "休假", "校规", "校纪", "制度", "规定", "流程", "办事", "指南",
+    "申请", "材料", "怎么办", "如何办理", "什么时候", "在哪里", "几点",
+    "奖学金", "助学金", "军训", "报到", "开学", "保研", "转专业", "校园跑", "体测",
+    "晚自习", "校医院", "快递", "校园卡", "热水", "断电", "断网", "空调",
+    "图书馆", "佳山", "秀山", "校区", "四六级", "理发", "安工大", "安徽工业大学",
+    "学费", "缴费", "证件照", "校园网", "食堂", "宿舍", "寝室",
+)
+_THINKING_QUERY_MARKERS = (
+    "解题", "做题", "题目", "证明", "推导", "计算", "论文", "作文",
+    "思路", "编程题", "代码题", "解答", "讲题",
+)
+_FACT_HIT_THRESHOLD = 0.56   # 与 knowledge.SIM_THRESHOLD 一致：低于此分不算真正命中，不直接引用
+
+
+def _is_fact_query(utterance: str) -> bool:
+    """制度/事实查询走直答通路；作业/思考类问题留给引导模式。思考特征优先，避免误分流。"""
+    u = utterance or ""
+    if any(k in u for k in _THINKING_QUERY_MARKERS):
+        return False
+    return any(k in u for k in _FACT_QUERY_MARKERS)
+
+
+def _tool_answer(tool_calls: list) -> str:
+    """从工具结果里直接取 data.answer（knowledge 等工具已写好完整回答）。"""
+    for t in tool_calls or []:
+        if t.get("status") != "ok":
+            continue
+        result = t.get("result") or {}
+        data = result.get("data") if isinstance(result, dict) else None
+        if isinstance(data, dict):
+            text = str(data.get("answer") or "").strip()
+            if text:
+                return text
+    return ""
+
+
+def _fact_answer(tool_calls: list, utterance: str) -> str:
+    """制度/事实查询：知识库命中分达阈值时直接引用智库 answer，绕过引导模式。"""
+    if not _is_fact_query(utterance):
+        return ""
+    for t in tool_calls or []:
+        if t.get("tool_name") != "knowledge" or t.get("status") != "ok":
+            continue
+        data = (t.get("result") or {}).get("data") or {}
+        hits = data.get("hits") or []
+        best = max((float(h.get("score") or 0) for h in hits if isinstance(h, dict)), default=0.0)
+        if best >= _FACT_HIT_THRESHOLD:
+            text = str(data.get("answer") or "").strip()
+            if text:
+                return text
+    return ""
+
+
+def _direct_answer(tool_calls: list, utterance: str) -> tuple:
+    """场景分流：制度/事实查询直出智库答案；其余仅在引导模式关闭时直取工具答案。"""
+    fact = _fact_answer(tool_calls, utterance)
+    if fact:
+        return fact, "knowledge-answer"
+    if not model_router.user_context().get("guidance_mode", True):
+        answer = _tool_answer(tool_calls)
+        if answer:
+            return answer, "tool-answer"
+    return "", ""
+
+
+def _final_prompt(tool_calls: list) -> str:
+    """知识库检索用带条目引用的精确指令；其他工具用通用强制落笔指令。"""
+    if any(t.get("tool_name") == "knowledge" for t in tool_calls or []):
+        return prompts.P("orchestrator.final_after_tools_knowledge")
+    return prompts.P("orchestrator.final_after_tools")
+
+
+def _system_prompt(utterance: str = "") -> str:
     prompt = prompts.P("orchestrator.sys_fc")
-    if model_router.user_context().get("guidance_mode", True):
+    # 制度/事实查询没有「引导」价值，注入引导规则反而会让模型扣着答案不给；作业/思考类才启用。
+    if not _is_fact_query(utterance) and model_router.user_context().get("guidance_mode", True):
         prompt += "\n\n" + prompts.P("orchestrator.guidance_mode")
     return prompt
 
@@ -176,7 +264,7 @@ def run(user_id, utterance, ctx=None, ref_block="", refs=None):
              user_id, (utterance or "").replace("\n", " ")[:40], len(refs or []))
     user_msg = f"{ref_block}\n\n{utterance}" if ref_block else utterance
     messages = [*_normalize(ctx), {"role": "user", "content": user_msg}]
-    messages.insert(0, {"role": "system", "content": _system_prompt()})
+    messages.insert(0, {"role": "system", "content": _system_prompt(utterance)})
     tool_calls, answer, provider = [], "", ""
 
     # 图片引用先读图：本次带了图片且请求涉及图片内容时，确定性地先取识别结果再进 FC。
@@ -215,6 +303,14 @@ def run(user_id, utterance, ctx=None, ref_block="", refs=None):
                          "content": json.dumps(e["result"], ensure_ascii=False)}
                         for c, e in zip(calls, executed))
 
+    # 两轮 FC 都没产出非空最终回答：工具自带完整 answer（knowledge.data.answer）时直接返回，
+    # 不再让模型多润色一轮——省一次调用，也避免它把写好的流程/条目引用改丢 (๑•̀ㅂ•́)و✧
+    if not answer and tool_calls:
+        direct, direct_provider = _direct_answer(tool_calls, utterance)
+        if direct:
+            answer, provider = direct, direct_provider
+            log.info("工具直答兜底 -> 两轮无最终回答，直接采用 data.answer（%d 字）", len(answer))
+
     # 无回答，或 FC 只口头承诺没执行（关键词命中时）→ 走兜底补工具结果（光说不练的家伙，兜底来治 (。•́︿•̀。)）
     if not tool_calls and answer and _is_promise(answer) and _match(utterance):
         log.info("承诺检测触发 -> 模型口头承诺未执行工具，走兜底 (´･ω･`)")
@@ -224,7 +320,7 @@ def run(user_id, utterance, ctx=None, ref_block="", refs=None):
             # （否则消息以 role:"tool" 结尾，无工具表的 general 调用会模仿出 <tool_call> 文本——被坑过才懂得设防）
             log.info("FC 总结 -> 工具已执行但无回答，让模型基于结果总结 (´･ω･`)")
             messages.append({"role": "user",
-                             "content": prompts.P("orchestrator.fc_summary")})
+                             "content": _final_prompt(tool_calls)})
         else:   # FC 不可用/未执行才走关键词兜底；已执行过工具就不重复执行（防重复写库，写重了数据就双倍快乐了）
             kw_names = _match(utterance)[:_MAX_CALLS]
             if kw_names:
@@ -236,6 +332,8 @@ def run(user_id, utterance, ctx=None, ref_block="", refs=None):
                 messages.append({"role": "user",
                                  "content": prompts.P("orchestrator.tool_result_block",
                                                       block=block, utterance=utterance)})
+                messages.append({"role": "user",
+                                 "content": _final_prompt(tool_calls)})
         try:
             msg, provider = model_router.chat("general", messages)
             answer = (msg or {}).get("content") or ""
@@ -274,7 +372,7 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
              user_id, (utterance or "").replace("\n", " ")[:40], len(refs or []))
     user_msg = f"{ref_block}\n\n{utterance}" if ref_block else utterance
     messages = [*_normalize(ctx), {"role": "user", "content": user_msg}]
-    messages.insert(0, {"role": "system", "content": _system_prompt()})
+    messages.insert(0, {"role": "system", "content": _system_prompt(utterance)})
     tool_calls, answer, provider = [], "", ""
 
     # 图片引用预读（流式）：先广播工具事件与识别结果，再让 FC 基于真实内容决定是否写课表
@@ -293,8 +391,10 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
 
     for _round in range(_MAX_ROUNDS):
         calls = []
-        if _round == 1:   # 第 2 轮开考前递条子：结果已回填、直接作答（推理模型不再长考，肉眼可感的提速）
-            messages.append({"role": "user", "content": prompts.P("orchestrator.fc_round2")})
+        answer_at_round_start = answer
+        if _round == 1:   # 第 2 轮开考前递条子：结果已回填、强制落笔（推理模型不再长考，肉眼可感的提速）
+            messages.append({"role": "user", "content":
+                             _final_prompt(tool_calls) + " 只有确实还缺信息时才再调用一次工具。"})
         try:
             for ev in model_router.chat_stream("tool_use", messages, tools=fc_tools):
                 if ev["type"] == "fc_tool_calls":
@@ -319,8 +419,9 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
                 log.info("FC 直答（流式）-> 第 %d 轮模型未发起工具调用 (¬‿¬)", _round + 1)
             break   # 无调用：直接作答或 FC 不可用（无内容也无调用）→ 跳出走兜底
         # 注意：模型可能"引导文本 + 工具调用"同时输出（如先流式说"好的，帮你添加课表"
-        # 再发起 image_understand）——此时 answer 非空但不能当直答跳出，工具必须执行；
-        # 已流出的引导文本保留展示，第 2 轮的正式回答接在其后（被模型摆过一道换来的教训 (＞﹏＜)）
+        # 再发起 image_understand）——这段引导语已流给前端展示，但不算最终回答，
+        # 回退本轮累计，避免两轮都只吐引导语时被误判成"已有回答"（被模型摆过一道换来的教训 (＞﹏＜)）
+        answer = answer_at_round_start
         executed = [_exec(c, utterance, user_id, refs) for c in calls]
         tool_calls.extend(executed)
         yield {"type": "tools", "tool_calls": executed}
@@ -332,6 +433,12 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
                          "content": json.dumps(e["result"], ensure_ascii=False)}
                         for c, e in zip(calls, executed))
 
+    # 两轮流式 FC 都没产出非空最终回答：工具自带完整 answer 时直接返回，done 事件会覆盖前端已显示的引导语
+    if not answer.strip() and tool_calls:
+        direct, direct_provider = _direct_answer(tool_calls, utterance)
+        if direct:
+            answer, provider = direct, direct_provider
+            log.info("工具直答兜底（流式）-> 两轮无最终回答，直接采用 data.answer（%d 字）", len(answer))
 
     # 无回答，或 FC 只口头承诺没执行（关键词命中时）→ 走兜底补工具结果（光说不练的家伙，兜底来治 (。•́︿•̀。)）
     if not tool_calls and answer.strip() and _is_promise(answer) and _match(utterance):
@@ -341,7 +448,7 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
             # FC 已执行过工具但轮数用尽：让模型基于工具结果做最终总结（防止模仿出 <tool_call> 文本）
             log.info("FC 总结 -> 工具已执行但无回答，让模型基于结果总结 (´･ω･`)")
             messages.append({"role": "user",
-                             "content": prompts.P("orchestrator.fc_summary")})
+                             "content": _final_prompt(tool_calls)})
         else:   # FC 没执行过工具时才走关键词兜底（防重复写库，写重了数据就双倍快乐了）
             kw_calls = []
             kw_names = _match(utterance)[:_MAX_CALLS]
@@ -358,6 +465,8 @@ def run_stream(user_id, utterance, ctx=None, ref_block="", refs=None):
                 messages.append({"role": "user",
                                  "content": prompts.P("orchestrator.tool_result_block",
                                                       block=block, utterance=utterance)})
+                messages.append({"role": "user",
+                                 "content": _final_prompt(tool_calls)})
         for ev in model_router.chat_stream("general", messages):
             if ev["type"] == "meta":
                 provider = ev["provider"]

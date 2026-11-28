@@ -18,10 +18,11 @@ API_KEY_FIELDS = [
 ]
 
 _KNOWN_ABILITIES = [
-    "chat", "tool_use", "reasoning", "code", "vision", "ocr",
+    "chat", "tool_use", "reasoning", "code", "vision", "ocr", "cost",
     "translation", "text_to_image", "embedding", "asr",
     "offline", "general", "long_context", "math",
 ]
+# cost 仅作价格标记：数值越高代表越贵，不参与模型候选排序。
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 _ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
@@ -47,7 +48,7 @@ def get_view() -> dict:
     for model in models:
         model.setdefault("enabled", True)
         model.setdefault("custom", False)
-        model.setdefault("ability_weights", {})
+        model.setdefault("ability_weights", {}).setdefault("cost", 0)
 
     abilities = sorted(set(_KNOWN_ABILITIES) | {
         key for model in models for key in model.get("ability_weights", {})
@@ -127,6 +128,14 @@ def _validate_models(models) -> tuple[bool, object]:
             if value < 0 or value > 100:
                 return False, f"{model_id} 的 {ability} 权重需在 0~100 之间"
             weights[str(ability)] = round(float(value), 2)
+        weights.setdefault("cost", 0)
+
+        raw_price = raw.get("price", 0)
+        if isinstance(raw_price, bool) or not isinstance(raw_price, (int, float)):
+            return False, f"{model_id} 的 price 必须是数字"
+        if raw_price < 0:
+            return False, f"{model_id} 的 price 不能为负数"
+        price = round(float(raw_price), 2)
 
         clean = {
             "model_id": model_id,
@@ -135,6 +144,7 @@ def _validate_models(models) -> tuple[bool, object]:
             "api_key_env": api_key_env,
             "model_name": model_name,
             "ability_weights": weights,
+            "price": price,
             "enabled": bool(raw.get("enabled", True)),
             "custom": bool(raw.get("custom", False)),
         }

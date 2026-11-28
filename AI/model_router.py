@@ -35,11 +35,12 @@ def user_context() -> dict:
     return dict(_user_context())
 
 
-# 综合权重系数：最终得分 = QUALITY_W * 质量分 + SPEED_W * 等待评分
+# 综合评分：QUALITY_W * 能力分 + SPEED_W * 等待评分 - λ * 成本罚分
 # 分比由 test/model_ability_weight/test_weight_ratio.py 回放实测数据确定：
 # 0.90 起低成功率模型会成为 chat 首选，安全区间 0.85~0.89，取中点 0.87。
 QUALITY_W = 0.87
 SPEED_W = 0.13
+COST_SENSITIVITY_W = 0.05  # λ = 用户敏感度 s(0~10) × 0.05；s=0 时退化为原两因子公式
 _DEFAULT_CALLING_TIME = 8
 _CALLING_TIMES = {}
 
@@ -96,6 +97,31 @@ def _calling_time(model_id: str) -> float:
     return _CALLING_TIMES.get(model_id, _DEFAULT_CALLING_TIME)
 
 
+def cost_penalty(price) -> float:
+    """价格罚分 P = min(10, price / 15 × 10)，价格越高越贵，最大饱和到 10。"""
+    try:
+        value = float(price or 0)
+    except (TypeError, ValueError):
+        value = 0.0
+    return max(0.0, min(10.0, value / 15.0 * 10.0))
+
+
+def cost_sensitivity() -> int:
+    """当前用户的成本敏感度 s ∈ [0,10]，默认 0 表示不启用成本惩罚。"""
+    try:
+        value = int(_user_context().get("cost_sensitivity", 0))
+    except (TypeError, ValueError):
+        value = 0
+    return max(0, min(10, value))
+
+
+def model_score(model: dict, ability: str) -> float:
+    lam = cost_sensitivity() * COST_SENSITIVITY_W
+    return QUALITY_W * model["ability_weights"][ability] \
+        + SPEED_W * _calling_time(model["model_id"]) \
+        - lam * cost_penalty(model.get("price", 0))
+
+
 def _chain(ability: str):
     # 按综合权重排队，过滤禁用、权重为 0、未配置 API Key 或没有该能力的候选
     cands = []
@@ -110,10 +136,8 @@ def _chain(ability: str):
         cands.append(model)
     if not cands:
         return []
-    def score(model):
-        return QUALITY_W * model["ability_weights"][ability] \
-             + SPEED_W * _calling_time(model["model_id"])
-    return [m["model_id"] for m in sorted(cands, key=score, reverse=True)]
+    return [m["model_id"] for m in sorted(cands,
+            key=lambda m: model_score(m, ability), reverse=True)]
 
 
 def chain(ability: str) -> list:

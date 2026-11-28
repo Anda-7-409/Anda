@@ -54,9 +54,11 @@ def build_history(db: Session, user_id: int) -> list:
 
 
 def recall_window(db: Session, user_id: int, limit: int = 12) -> list:
-    # 模型记忆：最近 limit 条 user/ai 消息（工具消息不进模型上下文，与旧 memory.py 行为一致）
+    # 模型记忆：按落库顺序还原「用户问题 → 工具结果 → 最终回答」。
+    # reasoning 只存库给前端思考面板回看，不进模型上下文，防止历史思考片段污染本轮作答。
     rows = db.query(ChatMessage).filter(
         ChatMessage.user_id == user_id,
-        ChatMessage.role.in_(("user", "ai")))\
+        ChatMessage.role.in_(("user", "ai", "tool")))\
         .order_by(ChatMessage.id.desc()).limit(limit).all()
-    return [{"role": r.role, "content": r.content} for r in reversed(rows)]
+    return [{"role": r.role, "content": r.content or "", "tool": r.tool or ""}
+            for r in reversed(rows)]

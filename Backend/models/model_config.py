@@ -19,4 +19,5 @@ class UserModelConfig(Base):
     calling_times = Column(Text, default="{}", nullable=False)
     probed_at = Column(DateTime, nullable=True)
     system_kb_enabled = Column(Boolean, default=True, nullable=False)
+    cost_sensitivity = Column(Integer, default=0, nullable=False)  # 0~10，默认 0 不影响现有路由
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

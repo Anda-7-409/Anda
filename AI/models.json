@@ -12,8 +12,10 @@
                 "tool_use": 3.0,
                 "code": 6.7,
                 "reasoning": 10.0,
-                "offline": 10
-            }
+                "offline": 10,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "glm-4.7-flash",
@@ -34,8 +36,10 @@
                 "code": 8.1,
                 "reasoning": 10.0,
                 "offline": 0,
-                "general": 7
-            }
+                "general": 7,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "XingChenAGI/Xing4.0-29B",
@@ -54,8 +58,10 @@
                 "code": 7.2,
                 "reasoning": 10.0,
                 "long_context": 10,
-                "general": 9
-            }
+                "general": 9,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B",
@@ -68,8 +74,10 @@
                 "chat": 9.3,
                 "code": 7.7,
                 "reasoning": 9.8,
-                "math": 10
-            }
+                "math": 10,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "Qwen/Qwen3-8B",
@@ -82,8 +90,10 @@
                 "chat": 9.8,
                 "tool_use": 9.9,
                 "code": 5.0,
-                "reasoning": 10.0
-            }
+                "reasoning": 10.0,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "THUDM/GLM-4-9B-0414",
@@ -95,8 +105,10 @@
             "ability_weights": {
                 "chat": 8.6,
                 "tool_use": 0.0,
-                "code": 9.8
-            }
+                "code": 9.8,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "Qwen/Qwen3.5-4B",
@@ -111,9 +123,11 @@
                 "tool_use": 9.2,
                 "code": 3.7,
                 "long_context": 8,
-                "ocr": 9
+                "ocr": 9,
+                "cost": 0
             },
-            "enabled": true
+            "enabled": true,
+            "price": 0
         },
         {
             "model_id": "glm-4-flash-250414",
@@ -124,8 +138,10 @@
             "timeout": 60,
             "ability_weights": {
                 "chat": 5,
-                "general": 8
-            }
+                "general": 8,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "glm-4-flash",
@@ -136,8 +152,10 @@
             "timeout": 60,
             "ability_weights": {
                 "chat": 5,
-                "general": 8
-            }
+                "general": 8,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "glm-4.6V-Flash",
@@ -149,8 +167,10 @@
             "ability_weights": {
                 "vision": 10,
                 "chat": 6,
-                "general": 7
-            }
+                "general": 7,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "deepseek-ai/DeepSeek-OCR",
@@ -161,9 +181,11 @@
             "timeout": 100,
             "ability_weights": {
                 "vision": 7,
-                "ocr": 8
+                "ocr": 8,
+                "cost": 0
             },
-            "enabled": false
+            "enabled": false,
+            "price": 0
         },
         {
             "model_id": "PaddlePaddle/PaddleOCR-VL-1.5",
@@ -174,9 +196,11 @@
             "timeout": 100,
             "ability_weights": {
                 "ocr": 3,
-                "vision": 2
+                "vision": 2,
+                "cost": 0
             },
-            "enabled": false
+            "enabled": false,
+            "price": 0
         },
         {
             "model_id": "tencent/Hunyuan-MT-7B",
@@ -186,8 +210,10 @@
             "model_name": "tencent/Hunyuan-MT-7B",
             "timeout": 100,
             "ability_weights": {
-                "translation": 10
-            }
+                "translation": 10,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "Kwai-Kolors/Kolors",
@@ -197,8 +223,10 @@
             "model_name": "Kwai-Kolors/Kolors",
             "timeout": 180,
             "ability_weights": {
-                "text_to_image": 10
-            }
+                "text_to_image": 10,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "CogView-3-Flash",
@@ -208,8 +236,10 @@
             "model_name": "CogView-3-Flash",
             "timeout": 180,
             "ability_weights": {
-                "text_to_image": 6
-            }
+                "text_to_image": 6,
+                "cost": 0
+            },
+            "price": 0
         },
         {
             "model_id": "BAAI/bge-m3",
@@ -219,8 +249,10 @@
             "model_name": "BAAI/bge-m3",
             "timeout": 100,
             "ability_weights": {
-                "embedding": 10
-            }
+                "embedding": 10,
+                "cost": 0
+            },
+            "price": 0
         }
     ]
 }

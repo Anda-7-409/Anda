@@ -19,6 +19,10 @@ class SaveModelsRequest(BaseModel):
     env_values: Dict[str, str] = {}
 
 
+class CostSensitivityRequest(BaseModel):
+    sensitivity: int = 0
+
+
 class AbilityTestRequest(BaseModel):
     model_id: str = ""
     model_name: str
@@ -75,6 +79,23 @@ def get_models(user=Depends(auth_service.get_current_user), db: Session = Depend
     if not result["ok"]:
         return _fail(result["message"])
     return _ok(data=result["data"])
+
+
+@router.get("/cost-sensitivity")
+def get_cost_sensitivity(user=Depends(auth_service.get_current_user), db: Session = Depends(get_db)):
+    return _ok(data={"cost_sensitivity": user_model_config_service.get_cost_sensitivity(db, user.id)})
+
+
+@router.post("/cost-sensitivity")
+def save_cost_sensitivity(
+    req: CostSensitivityRequest,
+    user=Depends(auth_service.get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = user_model_config_service.set_cost_sensitivity(db, user.id, req.sensitivity)
+    if not result["ok"]:
+        return _fail(result["message"])
+    return _ok(result["message"], result["data"])
 
 
 @router.post("/models/save")

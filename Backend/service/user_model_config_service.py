@@ -23,6 +23,7 @@ def _defaults() -> dict:
     return {
         "disabled_models": [], "weight_overrides": {}, "custom_models": [], "api_keys": {},
         "probe_state": {}, "calling_times": {}, "probed_at": None,
+        "cost_sensitivity": 0,
     }
 
 
@@ -39,7 +40,40 @@ def get_config(db: Session, user_id: int) -> dict:
         "probe_state": _loads(row.probe_state, {}),
         "calling_times": _loads(row.calling_times, {}),
         "probed_at": row.probed_at,
+        "cost_sensitivity": _clamp_sensitivity(row.cost_sensitivity),
     }
+
+
+def _clamp_sensitivity(value) -> int:
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(10, n))
+
+
+def get_cost_sensitivity(db: Session, user_id: int) -> int:
+    row = db.query(UserModelConfig).filter(UserModelConfig.user_id == user_id).first()
+    return _clamp_sensitivity(row.cost_sensitivity) if row else 0
+
+
+def set_cost_sensitivity(db: Session, user_id: int, sensitivity) -> dict:
+    value = _clamp_sensitivity(sensitivity)
+    row = db.query(UserModelConfig).filter(UserModelConfig.user_id == user_id).first()
+    if not row:
+        row = UserModelConfig(user_id=user_id, disabled_models="[]", weight_overrides="{}",
+                              custom_models="[]", api_keys="{}", probe_state="{}",
+                              calling_times="{}", cost_sensitivity=value)
+        db.add(row)
+    else:
+        row.cost_sensitivity = value
+    try:
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        log.exception("成本敏感度保存失败 user_id=%s", user_id)
+        return {"ok": False, "message": f"保存失败：{exc}"}
+    return {"ok": True, "message": "成本敏感度已保存", "data": {"cost_sensitivity": value}}
 
 
 def get_view(db: Session, user_id: int) -> dict:
