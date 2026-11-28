@@ -119,6 +119,12 @@ body.is-resizing { user-select:none; }
 .privacy-later { border:none; background:none; color:#888; font-size:12.5px; cursor:pointer; padding:6px; }
 .privacy-later:hover { color:#1a73e8; }
 .privacy-dialog .btn-secondary { padding:9px 18px; border:none; border-radius:9px; background:linear-gradient(135deg,#1a73e8,#6366f1); color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+.cost-survey-value { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px; }
+.cost-survey-value strong { font-size:26px; color:#1a73e8; }
+.cost-survey-value small { font-size:12px; color:#999; }
+.cost-survey-range { width:100%; accent-color:#1a73e8; }
+.cost-survey-scale { display:flex; justify-content:space-between; font-size:12px; color:#999; margin-top:4px; }
+.cost-survey-hint { background:#f6f9ff; border:1px solid #dbeafe; color:#1a73e8; border-radius:10px; padding:9px 11px; font-size:12.5px; line-height:1.6; margin:10px 0 14px; }
 .toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#333c4d; color:#fff; padding:9px 18px; border-radius:8px; font-size:13px; z-index:60; box-shadow:0 6px 20px rgba(16,24,40,.25); }
 
 /* 历史对话：翻旧账区 */
@@ -561,6 +567,21 @@ body.is-resizing { user-select:none; }
     </div>
   </div>
 </div>
+<!-- 首用模型服务：成本容忍度问卷；1~10 分，保存后不再重复弹 -->
+<div class="privacy-mask" id="cost-survey-mask">
+  <div class="privacy-dialog" role="dialog" aria-modal="true" aria-labelledby="cost-survey-first-title">
+    <h3 id="cost-survey-first-title">模型成本容忍度</h3>
+    <div class="cost-survey-hint">提示：选择后仍可在「设置 → 隐私与数据 → 模型成本敏感度」中重新调整。</div>
+    <p>用 1~10 分告诉安答你对模型成本的忍受程度，10 表示最在意省钱。这个选择会用于模型排序。</p>
+    <div class="cost-survey-value"><strong id="cost-survey-first-value">5</strong><small>分</small></div>
+    <input type="range" class="cost-survey-range" id="cost-survey-first-range" min="1" max="10" step="1" value="5">
+    <div class="cost-survey-scale"><span>1 · 不太在意成本</span><span>10 · 最在意省钱</span></div>
+    <div class="privacy-actions">
+      <button type="button" class="privacy-later" id="cost-survey-later">稍后在设置中填写</button>
+      <button type="button" class="btn btn-secondary" id="cost-survey-confirm">保存并开始使用</button>
+    </div>
+  </div>
+</div>
 <script type="module">
 import { createDocDrawer } from '../assets/docs_viewer.js';
 window.__andaOpenDocs = function () {
@@ -632,6 +653,53 @@ if (localStorage.getItem('is_admin') === '1') revealConsoleSwitch();
     $('privacy-later').onclick = () => decide(false);
   } catch {}
 })();
+
+// 首用模型服务：成本容忍度问卷；区分「未询问」与「用户主动选 0/稍后」
+let costSurveyDone = false;
+let costSurveyChecked = false;
+let costSurveyPromise = null;
+
+async function loadCostSurveyStatus() {
+  try {
+    const res = await api('/settings/cost-sensitivity');
+    if (res.ok && res.data.code === 0) costSurveyDone = !!res.data.data?.survey_done;
+  } catch {}
+  costSurveyChecked = true;
+}
+loadCostSurveyStatus();
+
+function openCostSurvey() {
+  return new Promise(resolve => {
+    const mask = $('cost-survey-mask');
+    const range = $('cost-survey-first-range');
+    range.value = '5';
+    $('cost-survey-first-value').textContent = '5';
+    range.oninput = () => { $('cost-survey-first-value').textContent = range.value; };
+    const finish = async (value) => {
+      try {
+        await api('/settings/cost-sensitivity', {
+          method: 'POST', body: JSON.stringify({ sensitivity: value })
+        });
+      } catch {}
+      costSurveyDone = true;
+      mask.classList.remove('show');
+      resolve();
+    };
+    $('cost-survey-confirm').onclick = () => finish(Number(range.value || 5));
+    $('cost-survey-later').onclick = () => finish(0);   // 稍后也记账，避免每次首次发消息都弹
+    mask.classList.add('show');
+  });
+}
+
+async function ensureCostSurvey() {
+  if (costSurveyDone) return;
+  if (!costSurveyChecked) await loadCostSurveyStatus();
+  if (costSurveyDone) return;
+  if (!costSurveyPromise) {
+    costSurveyPromise = openCostSurvey().finally(() => { costSurveyPromise = null; });
+  }
+  return costSurveyPromise;
+}
 
 // ===== 左栏上：资源管理器（VS Code 风格，真实数据：GET /upload/ 当前用户自己的文件） =====
 // 上传目录本身是平的，只好按扩展名分到虚拟文件夹装门面（图片/文档/表格/演示/压缩包） (¬‿¬)
@@ -1230,6 +1298,8 @@ async function send() {
   const input = $('chat-input'); const text = input.value.trim();
     // 检查输入是否为空：空手可发不出弹幕
   if (!text || sending) return;
+  sending = true;   // 问卷未确认前也锁住发送，避免重复弹窗
+  try { await ensureCostSurvey(); } catch { costSurveyDone = true; }
     // 禁用发送按钮，防止连发
     // 清空输入框
     // 渲染用户消息：先让用户亮个相

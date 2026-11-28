@@ -179,6 +179,10 @@
         .dialog-tip { font-size: 12px; color: #999; line-height: 1.6; }
         .ability-test-link { display: inline-block; font-size: 12px; color: #1a73e8; cursor: pointer; text-decoration: none; margin-top: -4px; }
         .ability-test-link:hover { text-decoration: underline; }
+        .ability-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .ability-full { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #555; cursor: pointer; }
+        .ability-full input { accent-color: #1a73e8; }
+        .ability-buttons { display: flex; gap: 8px; }
         .ability-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; }
         .ability-option { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #444; background: #fbfcfe; border: 1px solid #eef0f3; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
         .ability-option input { width: auto; }
@@ -217,8 +221,7 @@
                 <div class="profile-row"><span>搜索反馈共建<br><small style="color:#999">未命中知识库的提问用于扩充知识库；个人知识库命中不采集</small></span><input type="checkbox" id="privacy-search" style="accent-color:#1a73e8;width:16px;height:16px"></div>
                 <div class="profile-row"><span>降级故障上报<br><small style="color:#999">触发时间、失败模型名（自定义脱敏）、错误类型</small></span><input type="checkbox" id="privacy-degrade" style="accent-color:#1a73e8;width:16px;height:16px"></div>
                 <div class="profile-row"><span>答题引导模式<br><small style="color:#999">默认开启；遇到题目或求答案时先给思路和部分过程，你明确确认后才给完整答案</small></span><input type="checkbox" id="privacy-guidance" checked style="accent-color:#1a73e8;width:16px;height:16px"></div>
-                <div class="profile-row"><span>模型成本敏感度<br><small style="color:#999">默认 0，不改变现有排序；数值越高越倾向选择便宜模型</small></span><span style="display:flex;align-items:center;gap:10px"><input type="range" id="cost-sensitivity-range" min="0" max="10" step="1" value="0" style="width:180px"><strong id="cost-sensitivity-value" style="min-width:18px;text-align:center">0</strong></span></div>
-                <div class="profile-row"><span>成本容忍度问卷<br><small style="color:#999">用 1~10 分告诉安答你对模型成本的忍受程度，10 表示最在意省钱</small></span><button type="button" class="btn btn-ghost btn-small" id="cost-survey-open">填写问卷</button></div>
+                <div class="profile-row"><span>模型成本敏感度<br><small style="color:#999">默认 0，不改变现有排序；数值越高越倾向选择便宜模型。可在这里重新调整首次使用时的问卷选择。</small></span><span style="display:flex;align-items:center;gap:10px"><input type="range" id="cost-sensitivity-range" min="0" max="10" step="1" value="0" style="width:180px"><strong id="cost-sensitivity-value" style="min-width:18px;text-align:center">0</strong></span></div>
                 <div id="privacy-msg" style="font-size:12px;color:#43a047;min-height:18px;margin-top:8px"></div>
             </div>
         </details>
@@ -438,24 +441,6 @@
         </form>
     </dialog>
 
-    <dialog class="form-dialog" id="cost-survey-dialog" aria-labelledby="cost-survey-title">
-        <div class="dialog-head">
-            <h3 id="cost-survey-title">模型成本容忍度问卷</h3>
-            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
-        </div>
-        <div class="dialog-form">
-            <p class="dialog-tip">请选择你对模型使用成本的容忍程度：1 表示完全不在意成本，10 表示非常希望优先选择便宜模型。保存后会同步到上方敏感度滑块。</p>
-            <label for="cost-survey-range" style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#444">
-                <span>成本敏感度</span><strong id="cost-survey-value" style="font-size:18px;color:#1a73e8">5</strong>
-            </label>
-            <input type="range" id="cost-survey-range" min="1" max="10" step="1" value="5" style="width:100%;margin-top:10px">
-            <div class="dialog-actions" style="margin-top:18px">
-                <button type="button" class="btn btn-ghost btn-small" data-close-dialog>取消</button>
-                <button type="button" class="btn btn-secondary btn-small" id="cost-survey-save">保存问卷</button>
-            </div>
-        </div>
-    </dialog>
-
     <dialog class="form-dialog" id="ability-test-dialog" aria-labelledby="ability-test-title">
         <div class="dialog-head">
             <h3 id="ability-test-title">测试能力水平</h3>
@@ -465,9 +450,26 @@
             <div class="dialog-tip">测试会调用上面填写的模型发起少量请求，<strong>可能消耗一些 Token</strong>（每项能力约 4 次请求，tool_use 因工具描述较长消耗更多）。结果仅用于填写能力权重，不会自动保存配置，可随时手动修改。</div>
             <div class="ability-options" id="ability-options"></div>
             <div class="ability-progress" id="ability-progress">尚未开始测试。</div>
+            <div class="dialog-actions ability-actions">
+                <label class="ability-full"><input type="checkbox" id="ability-full-test"> 全量测试</label>
+                <div class="ability-buttons">
+                    <button type="button" class="btn btn-ghost btn-small" id="ability-test-cancel">取消</button>
+                    <button type="button" class="btn btn-secondary btn-small" id="ability-test-start">开始测试</button>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="form-dialog" id="ability-full-confirm" aria-labelledby="ability-full-title">
+        <div class="dialog-head">
+            <h3 id="ability-full-title">确认开启全量测试？</h3>
+            <button type="button" class="dialog-close" data-close-dialog title="关闭">×</button>
+        </div>
+        <div class="dialog-form">
+            <div class="dialog-tip">全量测试会按原始模型能力实验逐题跑完整个题库：每项能力 20~30 题、合计约 90 次请求，<strong>可能消耗大量时间与 Token</strong>（tool_use 因工具描述较长尤其明显）。整个过程可能持续十几分钟，期间请勿关闭页面。</div>
             <div class="dialog-actions">
-                <button type="button" class="btn btn-ghost btn-small" id="ability-test-cancel">取消</button>
-                <button type="button" class="btn btn-secondary btn-small" id="ability-test-start">开始测试</button>
+                <button type="button" class="btn btn-ghost btn-small" id="ability-full-cancel">取消</button>
+                <button type="button" class="btn btn-secondary btn-small" id="ability-full-ok">确认并开启全量测试</button>
             </div>
         </div>
     </dialog>
@@ -676,6 +678,28 @@
             if (abilityTestRunning) e.preventDefault();
         });
 
+        // 全量测试：勾选时先弹二级确认，明确时间与 Token 成本后才保留勾选
+        let abilityFullAccepted = false;
+        $('ability-full-test')?.addEventListener('change', e => {
+            if (abilityTestRunning) { e.target.checked = false; return; }
+            if (e.target.checked) {
+                abilityFullAccepted = false;
+                openDialog('ability-full-confirm');
+            }
+        });
+        $('ability-full-cancel')?.addEventListener('click', () => {
+            abilityFullAccepted = false;
+            $('ability-full-test').checked = false;
+            closeDialog('ability-full-confirm');
+        });
+        $('ability-full-ok')?.addEventListener('click', () => {
+            abilityFullAccepted = true;
+            closeDialog('ability-full-confirm');
+        });
+        $('ability-full-confirm')?.addEventListener('close', () => {
+            if (!abilityFullAccepted) $('ability-full-test').checked = false;
+        });
+
         async function runAbilityTest() {
             const selected = Array.from(document.querySelectorAll('#ability-options input:checked'))
                 .map(input => input.value);
@@ -700,6 +724,7 @@
             abilityTestFinished = false;
             setAbilityTestButtons(false);
             $('ability-test-cancel').disabled = true;
+            $('ability-full-test').disabled = true;
             btn.disabled = true;
             btn.textContent = '测试中…';
             let success = false;
@@ -711,6 +736,7 @@
                     body: JSON.stringify({
                         model_id: modelId, model_name: modelName, endpoint,
                         api_key: apiKey, api_key_env: envKey, abilities: selected,
+                        full: $('ability-full-test').checked,
                     }),
                 });
                 if (handleAuthFailure(res.status)) return;
@@ -754,6 +780,7 @@
                 abilityTestRunning = false;
                 abilityTestFinished = success;
                 $('ability-test-cancel').disabled = false;
+                $('ability-full-test').disabled = false;
                 btn.disabled = false;
                 setAbilityTestButtons(success);
             }
@@ -1855,19 +1882,6 @@
         }
 
         $('cost-sensitivity-range')?.addEventListener('change', e => saveCostSensitivity(e.target.value));
-        $('cost-survey-open')?.addEventListener('click', () => {
-            const current = Number($('cost-sensitivity-range').value || 0);
-            $('cost-survey-range').value = current > 0 ? current : 5;
-            $('cost-survey-value').textContent = $('cost-survey-range').value;
-            openDialog('cost-survey-dialog');
-        });
-        $('cost-survey-range')?.addEventListener('input', e => {
-            $('cost-survey-value').textContent = e.target.value;
-        });
-        $('cost-survey-save')?.addEventListener('click', async () => {
-            await saveCostSensitivity($('cost-survey-range').value);
-            closeDialog('cost-survey-dialog');
-        });
 
         loadProfile();
         loadPrivacy();

@@ -170,12 +170,18 @@ def _load_raw() -> dict:
 
 
 # ---------- 主流程：逐条 yield 进度事件 ----------
-def stream_test(model: dict, abilities: list[str]) -> Iterator[dict]:
-    """model 需含 endpoint / model_name；api_key 可直接给或用 api_key_env。"""
+def stream_test(model: dict, abilities: list[str], full: bool = False) -> Iterator[dict]:
+    """model 需含 endpoint / model_name；api_key 可直接给或用 api_key_env。
+
+    full=True 时按原始能力实验跑完整个题库（每能力 20~30 题），耗时与 Token
+    消耗明显增加；默认仍走 4 题自适应轻量测试。
+    """
     bank = _json(BANK_FILE)
     cases = {ab: _json(CASES_DIR / f"{ab}.json") for ab in ABILITIES}
     raw = _load_raw()
-    yield {"type": "start", "message": "能力测试开始，正在准备题库…"}
+    yield {"type": "start",
+           "message": ("全量测试开始，将逐题跑完整个题库，请耐心等待…"
+                       if full else "能力测试开始，正在准备题库…")}
     tools = _fc_tools() if "tool_use" in abilities else None
     sys_fc = ""
     if tools:
@@ -192,7 +198,7 @@ def stream_test(model: dict, abilities: list[str]) -> Iterator[dict]:
         label = ABILITY_LABELS[ab]
         yield {"type": "ability_start", "ability": ab,
                "message": f"正在测试：{label}（{ab}）…"}
-        cached = _cached(ab, str(model.get("model_id") or ""), raw)
+        cached = None if full else _cached(ab, str(model.get("model_id") or ""), raw)
         if cached is not None:
             q = cached
             results[ab] = {"q": round(q, 4), "source": "cached"}
@@ -208,6 +214,41 @@ def stream_test(model: dict, abilities: list[str]) -> Iterator[dict]:
         if model.get("api_key_env") and not model.get("api_key"):
             yield {"type": "error", "ability": ab,
                    "message": f"未配置 {model['api_key_env']}，跳过 {label}"}
+            continue
+
+        if full:
+            # 全量回放：不抽样、不复用缓存，逐题跑完原始实验题库
+            case_list = cases[ab]
+            total = len(case_list)
+            scores, failed = [], 0
+            for i, case in enumerate(case_list, 1):
+                yield {"type": "item", "ability": ab, "index": i, "total": total,
+                       "message": f"正在测试：{label}（全量第 {i}/{total} 题）…"}
+                messages = ([{"role": "system", "content": sys_fc}]
+                            if ab == "tool_use" else [])
+                messages.append({"role": "user", "content": case["utterance"]})
+                res = _call(model, messages, tools if ab == "tool_use" else None)
+                if res["ok"]:
+                    msg = res["message"]
+                    state = {"content": msg.get("content") or "",
+                             "tool_calls": [{"name": (tc.get("function") or {}).get("name", ""),
+                                             "arguments": (tc.get("function") or {}).get("arguments", "")}
+                                            for tc in msg.get("tool_calls") or []]}
+                    score, _, _ = judge_case(ab, case, state)
+                else:
+                    score, failed = 0.0, failed + 1
+                scores.append(score)
+            if failed == len(scores):
+                yield {"type": "error", "ability": ab,
+                       "message": f"{label} 请求全部失败（网络/鉴权/限流），未得到权重"}
+                continue
+            q = sum(scores) / len(scores)
+            weights[ab] = round(q * 10, 1)
+            results[ab] = {"q": round(q, 4), "source": "full",
+                           "requests": len(scores), "failed": failed}
+            yield {"type": "ability_done", "ability": ab, "q": round(q, 4),
+                   "weight": weights[ab], "source": "full",
+                   "message": f"{label}：全量测试权重 {weights[ab]}（{len(scores)} 次请求）"}
             continue
 
         b = bank[ab]
@@ -258,10 +299,10 @@ def stream_test(model: dict, abilities: list[str]) -> Iterator[dict]:
 
 
 def run_test(model: dict, abilities: list[str],
-             progress: Callable[[dict], None] | None = None) -> dict:
+             progress: Callable[[dict], None] | None = None, full: bool = False) -> dict:
     """同步封装：收集全部事件，返回最后一条 done。"""
     final = {}
-    for event in stream_test(model, abilities):
+    for event in stream_test(model, abilities, full=full):
         if progress:
             progress(event)
         if event.get("type") == "done":

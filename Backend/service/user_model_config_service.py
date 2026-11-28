@@ -23,7 +23,7 @@ def _defaults() -> dict:
     return {
         "disabled_models": [], "weight_overrides": {}, "custom_models": [], "api_keys": {},
         "probe_state": {}, "calling_times": {}, "probed_at": None,
-        "cost_sensitivity": 0,
+        "cost_sensitivity": 0, "cost_survey_done": False,
     }
 
 
@@ -41,6 +41,7 @@ def get_config(db: Session, user_id: int) -> dict:
         "calling_times": _loads(row.calling_times, {}),
         "probed_at": row.probed_at,
         "cost_sensitivity": _clamp_sensitivity(row.cost_sensitivity),
+        "cost_survey_done": bool(row.cost_survey_done),
     }
 
 
@@ -52,9 +53,12 @@ def _clamp_sensitivity(value) -> int:
     return max(0, min(10, n))
 
 
-def get_cost_sensitivity(db: Session, user_id: int) -> int:
+def get_cost_sensitivity_config(db: Session, user_id: int) -> dict:
     row = db.query(UserModelConfig).filter(UserModelConfig.user_id == user_id).first()
-    return _clamp_sensitivity(row.cost_sensitivity) if row else 0
+    return {
+        "cost_sensitivity": _clamp_sensitivity(row.cost_sensitivity) if row else 0,
+        "survey_done": bool(row.cost_survey_done) if row else False,
+    }
 
 
 def set_cost_sensitivity(db: Session, user_id: int, sensitivity) -> dict:
@@ -63,17 +67,20 @@ def set_cost_sensitivity(db: Session, user_id: int, sensitivity) -> dict:
     if not row:
         row = UserModelConfig(user_id=user_id, disabled_models="[]", weight_overrides="{}",
                               custom_models="[]", api_keys="{}", probe_state="{}",
-                              calling_times="{}", cost_sensitivity=value)
+                              calling_times="{}", cost_sensitivity=value,
+                              cost_survey_done=True)
         db.add(row)
     else:
         row.cost_sensitivity = value
+        row.cost_survey_done = True
     try:
         db.commit()
     except Exception as exc:
         db.rollback()
         log.exception("成本敏感度保存失败 user_id=%s", user_id)
         return {"ok": False, "message": f"保存失败：{exc}"}
-    return {"ok": True, "message": "成本敏感度已保存", "data": {"cost_sensitivity": value}}
+    return {"ok": True, "message": "成本敏感度已保存",
+            "data": {"cost_sensitivity": value, "survey_done": True}}
 
 
 def get_view(db: Session, user_id: int) -> dict:

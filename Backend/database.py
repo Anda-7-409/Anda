@@ -53,6 +53,8 @@ def _migrate_user_model_config_columns():
             conn.execute(text("ALTER TABLE user_model_config ADD COLUMN system_kb_enabled BOOLEAN DEFAULT 1"))
         if "cost_sensitivity" not in cols:
             conn.execute(text("ALTER TABLE user_model_config ADD COLUMN cost_sensitivity INTEGER DEFAULT 0"))
+        if "cost_survey_done" not in cols:
+            conn.execute(text("ALTER TABLE user_model_config ADD COLUMN cost_survey_done BOOLEAN DEFAULT 0"))
         conn.commit()
 
 def _migrate_user_privacy_columns():

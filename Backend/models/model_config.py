@@ -20,4 +20,5 @@ class UserModelConfig(Base):
     probed_at = Column(DateTime, nullable=True)
     system_kb_enabled = Column(Boolean, default=True, nullable=False)
     cost_sensitivity = Column(Integer, default=0, nullable=False)  # 0~10，默认 0 不影响现有路由
+    cost_survey_done = Column(Boolean, default=False, nullable=False)  # 成本问卷是否已询问/跳过
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -31,6 +31,7 @@ class AbilityTestRequest(BaseModel):
     api_key_env: str = ""
     abilities: List[str]
     timeout: float = 90
+    full: bool = False   # 全量回放：按原始能力实验跑完整个题库，耗时与 Token 明显增加
 
 
 class ScheduleConfigRequest(BaseModel):
@@ -83,7 +84,7 @@ def get_models(user=Depends(auth_service.get_current_user), db: Session = Depend
 
 @router.get("/cost-sensitivity")
 def get_cost_sensitivity(user=Depends(auth_service.get_current_user), db: Session = Depends(get_db)):
-    return _ok(data={"cost_sensitivity": user_model_config_service.get_cost_sensitivity(db, user.id)})
+    return _ok(data=user_model_config_service.get_cost_sensitivity_config(db, user.id))
 
 
 @router.post("/cost-sensitivity")
@@ -150,7 +151,7 @@ def ability_test(
 
     def generate():
         try:
-            for event in stream_test(model, abilities):
+            for event in stream_test(model, abilities, full=req.full):
                 yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
         except Exception as exc:  # noqa: BLE001
             error = {"type": "error", "message": str(exc)[:200]}
